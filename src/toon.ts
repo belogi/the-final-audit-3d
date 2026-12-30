@@ -277,57 +277,95 @@ export function createFacadeTexture(
   upperFloors: number,
   widthM: number,
   heightM: number,
-  pedimentStyle = 0
+  pedimentStyle = 0,
+  variant = 0
 ): THREE.CanvasTexture {
   const W = 512;
   const H = Math.round((512 * heightM) / widthM);
   const pxPerM = 512 / widthM;
   const toY = (yM: number): number => H - yM * pxPerM;
+  const vIdx = ((variant % 4) + 4) % 4;
+
+  // Subtle per-variant plaster hue/brightness offset (~±6%)
+  const baseCol = new THREE.Color(wallHex);
+  const hsl = { h: 0, s: 0, l: 0 };
+  baseCol.getHSL(hsl);
+  const hShifts = [0, 0.012, -0.014, 0.006];
+  const sShifts = [0, -0.05, 0.04, -0.02];
+  const lShifts = [0, 0.045, -0.05, 0.02];
+  baseCol.setHSL(
+    (hsl.h + hShifts[vIdx] + 1) % 1,
+    Math.min(1, Math.max(0, hsl.s + sShifts[vIdx])),
+    Math.min(0.95, Math.max(0.15, hsl.l + lShifts[vIdx]))
+  );
+  const trimShades = ['#faf4e6', '#efe4cc', '#f3ead6', '#e9dec5'];
+  const trimCol = trimShades[vIdx];
 
   const [c, ctx] = makeCanvas(W, H);
-  ctx.fillStyle = wallHex;
+  ctx.fillStyle = `#${baseCol.getHexString()}`;
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle soft plaster vertical warmth & very light weathered patches
+  // Soft plaster vertical warmth & grounded base gradient
   const shade = ctx.createLinearGradient(0, 0, 0, H);
-  shade.addColorStop(0, 'rgba(255, 248, 228, 0.14)');
-  shade.addColorStop(0.65, 'rgba(255, 248, 228, 0.0)');
-  shade.addColorStop(0.92, 'rgba(46, 30, 18, 0.14)');
-  shade.addColorStop(1, 'rgba(38, 24, 14, 0.22)');
+  shade.addColorStop(0, 'rgba(255, 248, 228, 0.16)');
+  shade.addColorStop(0.62, 'rgba(255, 248, 228, 0.0)');
+  shade.addColorStop(0.90, 'rgba(46, 30, 18, 0.18)');
+  shade.addColorStop(1, 'rgba(38, 24, 14, 0.28)');
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, W, H);
 
-  for (let i = 0; i < 28; i++) {
-    const h1 = Math.sin(i * 91.7 + pedimentStyle * 13.3 + widthM * 7.1) * 43758.5;
+  // Organic painted stucco mottling blotches unique to variant
+  for (let i = 0; i < 42; i++) {
+    const h1 = Math.sin(i * 91.7 + pedimentStyle * 13.3 + widthM * 7.1 + vIdx * 37.9) * 43758.5;
     const f1 = h1 - Math.floor(h1);
-    const h2 = Math.sin(i * 53.1 + upperFloors * 17.9) * 29431.2;
+    const h2 = Math.sin(i * 53.1 + upperFloors * 17.9 + vIdx * 23.1) * 29431.2;
     const f2 = h2 - Math.floor(h2);
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 246, 225, 0.055)' : 'rgba(62, 36, 22, 0.075)';
+    ctx.fillStyle =
+      i % 3 === 0
+        ? 'rgba(255, 246, 225, 0.075)'
+        : i % 3 === 1
+          ? 'rgba(62, 36, 22, 0.09)'
+          : 'rgba(110, 74, 48, 0.065)';
     ctx.beginPath();
-    ctx.ellipse(f1 * W, f2 * H * 0.85, 26 + f1 * 44, 14 + f2 * 28, 0, 0, Math.PI * 2);
+    ctx.ellipse(f1 * W, f2 * H * 0.88, 20 + f1 * 48, 12 + f2 * 30, (f1 - 0.5) * 0.5, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Subtle corner pilasters (warm cream edge molding, no stark black bars)
+  // Subtle vertical rain/weathering streaks under top cornice
+  for (let s = 0; s < 14; s++) {
+    const hs = Math.sin(s * 67.3 + vIdx * 19.7 + widthM * 5.2) * 19283.4;
+    const fs = hs - Math.floor(hs);
+    const sx = fs * W;
+    const sw = 6 + (s % 4) * 5;
+    const sh = 24 + ((s * 17 + vIdx * 11) % 68);
+    const stGrad = ctx.createLinearGradient(0, toY(heightM - 0.36), 0, toY(heightM - 0.36) + sh);
+    stGrad.addColorStop(0, 'rgba(54, 38, 28, 0.16)');
+    stGrad.addColorStop(1, 'rgba(54, 38, 28, 0)');
+    ctx.fillStyle = stGrad;
+    ctx.fillRect(sx, toY(heightM - 0.36), sw, sh);
+  }
+
+  // Subtle corner pilasters (warm cream edge molding with crisp ink edge)
   const pilW = 0.24 * pxPerM;
   ctx.fillStyle = 'rgba(250, 242, 224, 0.28)';
   ctx.fillRect(0, 0, pilW, H);
   ctx.fillRect(W - pilW, 0, pilW, H);
-  ctx.fillStyle = 'rgba(58, 42, 32, 0.16)';
-  ctx.fillRect(pilW, 0, 2, H);
-  ctx.fillRect(W - pilW - 2, 0, 2, H);
+  ctx.fillStyle = 'rgba(42, 32, 28, 0.32)';
+  ctx.fillRect(pilW, 0, 2.5, H);
+  ctx.fillRect(W - pilW - 2.5, 0, 2.5, H);
 
   // === RUSTICATED BEIGE STONE GROUND FLOOR (0..3.4m) ===
   const gfH = 3.4;
   const gfTopY = toY(gfH);
-  ctx.fillStyle = '#d9cbb0';
+  const gfColors = ['#d9cbb0', '#d1c2a6', '#ddd0b7', '#cabba0'];
+  ctx.fillStyle = gfColors[vIdx];
   ctx.fillRect(0, gfTopY, W, H - gfTopY);
 
   // Subtle vertical ground-floor gradient
   const gfShade = ctx.createLinearGradient(0, gfTopY, 0, H);
-  gfShade.addColorStop(0, 'rgba(255, 250, 238, 0.12)');
-  gfShade.addColorStop(0.85, 'rgba(70, 52, 36, 0.06)');
-  gfShade.addColorStop(1, 'rgba(55, 40, 28, 0.24)');
+  gfShade.addColorStop(0, 'rgba(255, 250, 238, 0.10)');
+  gfShade.addColorStop(0.82, 'rgba(70, 52, 36, 0.08)');
+  gfShade.addColorStop(1, 'rgba(42, 30, 22, 0.30)');
   ctx.fillStyle = gfShade;
   ctx.fillRect(0, gfTopY, W, H - gfTopY);
 
@@ -345,16 +383,16 @@ export function createFacadeTexture(
     const off = (row % 2) * (bw * 0.5);
     for (let b = -1; b <= blockCount; b++) {
       const bx = b * bw + off;
-      const hash = Math.sin(row * 31.7 + (b + 5) * 73.1) * 4375.5;
+      const hash = Math.sin(row * 31.7 + (b + 5) * 73.1 + vIdx * 11.3) * 4375.5;
       const f = hash - Math.floor(hash);
-      ctx.fillStyle = f > 0.5 ? 'rgba(255, 248, 230, 0.08)' : 'rgba(92, 74, 54, 0.07)';
+      ctx.fillStyle = f > 0.5 ? 'rgba(255, 248, 230, 0.09)' : 'rgba(92, 74, 54, 0.085)';
       ctx.fillRect(bx + 1, pyTop + 1, bw - 2, Math.max(1, bh - 2));
       // Staggered vertical groove
-      ctx.fillStyle = 'rgba(72, 56, 42, 0.22)';
+      ctx.fillStyle = 'rgba(56, 42, 32, 0.28)';
       ctx.fillRect(bx, pyTop, 2, bh);
     }
     // Horizontal ashlar groove + slight bevel highlight
-    ctx.fillStyle = 'rgba(68, 52, 38, 0.28)';
+    ctx.fillStyle = 'rgba(54, 40, 30, 0.34)';
     ctx.fillRect(0, pyBot - 2, W, 2.5);
     ctx.fillStyle = 'rgba(255, 250, 240, 0.22)';
     ctx.fillRect(0, pyBot + 0.5, W, 1.5);
@@ -362,24 +400,31 @@ export function createFacadeTexture(
 
   // Dark plinth base strip right along sidewalk
   const plinthY = toY(0.45);
-  ctx.fillStyle = '#9f9482';
+  ctx.fillStyle = '#978b79';
   ctx.fillRect(0, plinthY, W, H - plinthY);
-  ctx.fillStyle = 'rgba(55, 42, 32, 0.35)';
-  ctx.fillRect(0, plinthY, W, 3);
+  ctx.fillStyle = 'rgba(42, 32, 26, 0.45)';
+  ctx.fillRect(0, plinthY, W, 3.5);
 
   const floorStart = 3.65;
   const floorH = 2.7;
+  const outlineCol = '#2a201c';
 
-  // Molded cornice & string-course bands
+  // Molded cornice & string-course bands with crisp toon ink outline
   const drawCornice = (yM: number, thickM: number): void => {
     const ch = thickM * pxPerM;
     const cy = toY(yM + thickM);
-    ctx.fillStyle = '#f6efe0';
+    ctx.fillStyle = trimCol;
     ctx.fillRect(0, cy, W, ch);
-    ctx.fillStyle = 'rgba(60, 44, 34, 0.45)';
-    ctx.fillRect(0, cy, W, 2);
-    ctx.fillStyle = 'rgba(55, 34, 22, 0.28)';
-    ctx.fillRect(0, cy + ch, W, 5);
+    ctx.strokeStyle = outlineCol;
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.moveTo(0, cy);
+    ctx.lineTo(W, cy);
+    ctx.moveTo(0, cy + ch);
+    ctx.lineTo(W, cy + ch);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(42, 28, 18, 0.30)';
+    ctx.fillRect(0, cy + ch + 1, W, 6);
   };
 
   // Prominent string course above ground floor
@@ -395,7 +440,6 @@ export function createFacadeTexture(
   const winWM = widthM <= 5.5 ? 1.06 : 1.08;
   const winHM = 1.72;
   const frameM = 0.1;
-  const outlineCol = '#3b2d26';
 
   for (let f = 0; f < upperFloors; f++) {
     const centerYM = floorStart + (f + 0.48) * floorH;
@@ -408,15 +452,20 @@ export function createFacadeTexture(
       const left = cx - ww / 2;
       const top = toY(centerYM + winHM / 2);
 
-      // Soft cast shadow beneath sill and right side (fake depth!)
-      ctx.fillStyle = 'rgba(42, 26, 18, 0.18)';
-      ctx.fillRect(left + 4, top + 6, ww + 2, wh + 6);
+      // Soft cast shadow beneath sill & right side + faint rain streak under sill
+      ctx.fillStyle = 'rgba(42, 26, 18, 0.24)';
+      ctx.fillRect(left + 5, top + 7, ww + 2, wh + 7);
+      const dripGrad = ctx.createLinearGradient(0, top + wh + 6, 0, top + wh + 36);
+      dripGrad.addColorStop(0, 'rgba(54, 38, 28, 0.14)');
+      dripGrad.addColorStop(1, 'rgba(54, 38, 28, 0)');
+      ctx.fillStyle = dripGrad;
+      ctx.fillRect(left - 2, top + wh + 6, ww + 4, 30);
 
-      // Cream outer window surround
-      ctx.fillStyle = '#faf4e6';
+      // Outer window surround in varied warm trim shade with crisp ink outline
+      ctx.fillStyle = trimCol;
       ctx.fillRect(left, top, ww, wh);
       ctx.strokeStyle = outlineCol;
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 3.0;
       ctx.strokeRect(left, top, ww, wh);
 
       // Dark recessed inner reveal
@@ -424,19 +473,35 @@ export function createFacadeTexture(
       const gy = top + fw;
       const gw = ww - fw * 2;
       const gh = wh - fw * 2;
-      ctx.fillStyle = '#25313b';
+      ctx.fillStyle = '#202933';
       ctx.fillRect(gx - 3, gy - 3, gw + 6, gh + 6);
 
-      // Glass with soft blue-grey vertical sky gradient
+      // Per-pane varied glass: mix cool sky-blue reflections with warm amber-lit interior lower panes
+      const paneHash = Math.abs(Math.sin((vIdx + 1) * 43.1 + f * 17.3 + ci * 29.7) * 100);
+      const isWarmWindow = paneHash % 3 < 0.9;
       const gGrad = ctx.createLinearGradient(0, gy, 0, gy + gh);
-      gGrad.addColorStop(0, '#446d91');
-      gGrad.addColorStop(0.55, '#6c98bb');
-      gGrad.addColorStop(1, '#9fc2dc');
+      if (isWarmWindow) {
+        gGrad.addColorStop(0, '#4f6d8a');
+        gGrad.addColorStop(0.45, '#798994');
+        gGrad.addColorStop(0.75, '#c99c62');
+        gGrad.addColorStop(1, '#e8bc78');
+      } else {
+        gGrad.addColorStop(0, '#3e668a');
+        gGrad.addColorStop(0.55, '#6893b6');
+        gGrad.addColorStop(1, '#9fc2dc');
+      }
       ctx.fillStyle = gGrad;
       ctx.fillRect(gx, gy, gw, gh);
 
+      // Subtle per-pane dark curtain/interior depth variation
+      if ((vIdx + f + ci) % 2 === 0) {
+        ctx.fillStyle = 'rgba(20, 28, 38, 0.20)';
+        ctx.fillRect(gx, gy, gw * 0.22, gh);
+        ctx.fillRect(gx + gw * 0.78, gy, gw * 0.22, gh);
+      }
+
       // Deeper inner top/left shadow for recessed window depth
-      ctx.fillStyle = 'rgba(16, 26, 38, 0.36)';
+      ctx.fillStyle = 'rgba(16, 26, 38, 0.38)';
       ctx.fillRect(gx, gy, gw, 10);
       ctx.fillRect(gx, gy, 8, gh);
 
@@ -445,7 +510,7 @@ export function createFacadeTexture(
       ctx.beginPath();
       ctx.rect(gx, gy, gw, gh);
       ctx.clip();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.20)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
       ctx.beginPath();
       ctx.moveTo(gx + gw * 0.08, gy + gh);
       ctx.lineTo(gx + gw * 0.34, gy + gh);
@@ -455,33 +520,38 @@ export function createFacadeTexture(
       ctx.fill();
       ctx.restore();
 
-      // Cream 2×3 mullions (1 vertical, 2 horizontal)
-      const mulW = Math.max(3.5, Math.round(0.058 * pxPerM));
-      ctx.fillStyle = '#faf4e6';
+      // Cream 2×3 mullions with crisp ink outline
+      const mulW = Math.max(4, Math.round(0.06 * pxPerM));
+      ctx.fillStyle = trimCol;
       ctx.fillRect(cx - mulW / 2, gy, mulW, gh);
       ctx.fillRect(gx, gy + gh * 0.33 - mulW / 2, gw, mulW);
       ctx.fillRect(gx, gy + gh * 0.67 - mulW / 2, gw, mulW);
+      ctx.strokeStyle = outlineCol;
+      ctx.lineWidth = 2.0;
+      ctx.strokeRect(cx - mulW / 2, gy, mulW, gh);
+      ctx.strokeRect(gx, gy + gh * 0.33 - mulW / 2, gw, mulW);
+      ctx.strokeRect(gx, gy + gh * 0.67 - mulW / 2, gw, mulW);
 
-      // Molded window sill
+      // Molded window sill with crisp ink outline
       const sillW = 1.28 * pxPerM;
       const sillH = 0.1 * pxPerM;
       const sillX = cx - sillW / 2;
       const sillY = top + wh - 1;
-      ctx.fillStyle = '#f8f1e2';
+      ctx.fillStyle = trimCol;
       ctx.fillRect(sillX, sillY, sillW, sillH);
       ctx.strokeStyle = outlineCol;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 3.0;
       ctx.strokeRect(sillX, sillY, sillW, sillH);
 
       // Floor 1 (first upper floor) pediments alternate triangular & segmental arch
       if (f === 0) {
-        const useArch = (pedimentStyle + ci) % 2 === 1;
+        const useArch = (pedimentStyle + ci + vIdx) % 2 === 1;
         const pedW = 1.32 * pxPerM;
         const pedH = 0.34 * pxPerM;
         const baseY = top - 2;
-        ctx.fillStyle = '#f8f1e2';
+        ctx.fillStyle = trimCol;
         ctx.strokeStyle = outlineCol;
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 3.0;
         ctx.beginPath();
         if (useArch) {
           ctx.moveTo(cx - pedW / 2, baseY);
@@ -501,14 +571,14 @@ export function createFacadeTexture(
         const hoodH = 0.13 * pxPerM;
         const hx = cx - hoodW / 2;
         const hy = top - hoodH - 2;
-        ctx.fillStyle = '#f8f1e2';
+        ctx.fillStyle = trimCol;
         ctx.fillRect(hx, hy, hoodW, hoodH);
         ctx.strokeStyle = outlineCol;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 3.0;
         ctx.strokeRect(hx, hy, hoodW, hoodH);
         const kw = 0.16 * pxPerM;
         const kh = 0.19 * pxPerM;
-        ctx.fillStyle = '#eee4d0';
+        ctx.fillStyle = '#e6dac2';
         ctx.fillRect(cx - kw / 2, hy - (kh - hoodH) * 0.35, kw, kh);
         ctx.strokeRect(cx - kw / 2, hy - (kh - hoodH) * 0.35, kw, kh);
       }

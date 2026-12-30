@@ -994,11 +994,11 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
       leftArm.forearm.rotation.set(-0.30, 0, 0.08);
       briefcase.rotation.set(0.08, 0, 0.28 + Math.sin(t * 2.1) * 0.04);
 
-      // Wide dynamic lunge stance with deeper knee bend
-      leftLeg.pivot.rotation.set(0.46, 0, -0.28);
-      leftLeg.shin.rotation.x = 0.30;
-      rightLeg.pivot.rotation.set(-0.72, 0, 0.26);
-      rightLeg.shin.rotation.x = 0.78;
+      // Cleaner confident wide-stance hero lunge without bow-legged stiffness
+      leftLeg.pivot.rotation.set(0.38, 0, -0.22);
+      leftLeg.shin.rotation.x = 0.22;
+      rightLeg.pivot.rotation.set(-0.54, 0, 0.22);
+      rightLeg.shin.rotation.x = 0.54;
 
       // Hide trailing rear tie blade during front-facing title pose
       tieTail.visible = false;
@@ -1038,8 +1038,8 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
 
       leftLeg.pivot.rotation.x = s * 0.92;
       rightLeg.pivot.rotation.x = -s * 0.92;
-      leftLeg.shin.rotation.x = Math.max(0.14, -Math.cos(ph) * 0.65 + 0.72);
-      rightLeg.shin.rotation.x = Math.max(0.14, Math.cos(ph) * 0.65 + 0.72);
+      leftLeg.shin.rotation.x = Math.max(0.12, -Math.cos(ph) * 0.44 + 0.40);
+      rightLeg.shin.rotation.x = Math.max(0.12, Math.cos(ph) * 0.44 + 0.40);
 
       // Character's RIGHT arm (-X, screen-right in chase): carries briefcase cleanly!
       leftArm.pivot.rotation.x = s * 0.72;
@@ -1454,12 +1454,12 @@ export function createOfficerRig(curved = true): OfficerRig {
       // Officer's LEFT arm (+X, viewer's RIGHT): raised high holding AUDIT clipboard beside head!
       rightArm.pivot.rotation.set(-1.72 + Math.sin(t * 6) * 0.06, 0.12, 0.42);
       rightArm.forearm.rotation.set(-0.62, 0.08, -0.08);
-      // Dynamic mid-stride running legs
+      // Dynamic mid-stride running legs — angle trailing leg outward so shoe peeks cleanly beside torso
       const stride = Math.sin(t * 8);
-      leftLeg.pivot.rotation.x = -0.64 + stride * 0.18;
-      rightLeg.pivot.rotation.x = 0.58 - stride * 0.18;
-      leftLeg.shin.rotation.x = 0.62;
-      rightLeg.shin.rotation.x = 0.44;
+      leftLeg.pivot.rotation.set(-0.62 + stride * 0.16, 0, -0.10);
+      rightLeg.pivot.rotation.set(0.44 - stride * 0.16, 0, 0.18);
+      leftLeg.shin.rotation.x = 0.58;
+      rightLeg.shin.rotation.x = 0.68;
     } else if (mode === 'caught') {
       folder.visible = true;
       clipboard.visible = true;
@@ -1480,9 +1480,9 @@ export function createOfficerRig(curved = true): OfficerRig {
       titleClipboard.visible = false;
       const s = Math.sin(ph);
       body.position.y = Math.abs(s) * 0.12;
-      body.rotation.set(0.28, Math.sin(ph) * 0.07, 0);
-      leftLeg.pivot.rotation.x = s * 0.80;
-      rightLeg.pivot.rotation.x = -s * 0.80;
+      body.rotation.set(0.34, Math.sin(ph) * 0.08, 0);
+      leftLeg.pivot.rotation.x = s * 0.88;
+      rightLeg.pivot.rotation.x = -s * 0.88;
       leftLeg.shin.rotation.x = Math.max(0.14, -Math.cos(ph) * 0.60 + 0.36);
       rightLeg.shin.rotation.x = Math.max(0.14, Math.cos(ph) * 0.60 + 0.36);
 

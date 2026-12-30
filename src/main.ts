@@ -37,7 +37,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 const initialDpr = Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(initialDpr);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
 
@@ -117,13 +117,14 @@ sunLight.shadow.camera.top = 42;
 sunLight.shadow.camera.bottom = -42;
 sunLight.shadow.bias = -0.0012;
 sunLight.shadow.normalBias = 0.05;
+sunLight.shadow.radius = 3.0;
 sunLight.target.position.set(0, 0, -14);
 scene.add(sunLight.target);
 scene.add(sunLight);
 
-// Soft cool rim fill so character backs stay readable
-const rimLight = new THREE.DirectionalLight(0xd2e9ff, 0.25);
-rimLight.position.set(-10, 12, 22);
+// Warm golden-sky rim fill so character backs separate cleanly from cobblestones
+const rimLight = new THREE.DirectionalLight(0xfff2d6, 0.58);
+rimLight.position.set(-12, 14, 18);
 scene.add(rimLight);
 
 const world = createGamlaStanWorld(scene);
@@ -140,9 +141,9 @@ function makeContactShadowDisc(radius: number): THREE.Mesh {
   c.height = 64;
   const ctx = c.getContext('2d')!;
   const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
-  g.addColorStop(0, 'rgba(22, 16, 12, 0.58)');
-  g.addColorStop(0.55, 'rgba(22, 16, 12, 0.26)');
-  g.addColorStop(1, 'rgba(22, 16, 12, 0.0)');
+  g.addColorStop(0, 'rgba(22, 18, 22, 0.78)');
+  g.addColorStop(0.55, 'rgba(22, 18, 22, 0.38)');
+  g.addColorStop(1, 'rgba(22, 18, 22, 0.0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(c);
@@ -152,12 +153,12 @@ function makeContactShadowDisc(radius: number): THREE.Mesh {
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
   );
   disc.rotation.x = -Math.PI / 2;
-  disc.position.y = 0.018;
+  disc.position.y = 0.015;
   return disc;
 }
-const runnerContactAO = makeContactShadowDisc(0.54);
+const runnerContactAO = makeContactShadowDisc(0.64);
 scene.add(runnerContactAO);
-const officerContactAO = makeContactShadowDisc(0.60);
+const officerContactAO = makeContactShadowDisc(0.72);
 scene.add(officerContactAO);
 
 // Deterministic shot-mode state (?shot=title|gameplay|char)
@@ -368,9 +369,11 @@ function addPickup(
   xOffset = 0,
   rotZ = 0,
   rotY = 0,
-  rotX = 0
+  rotX = 0,
+  scaleMult = 1
 ): void {
   const mesh = createPickupMesh(kind);
+  if (scaleMult !== 1) mesh.scale.multiplyScalar(scaleMult);
   mesh.position.set(laneIdx * LANE_WIDTH + xOffset, yPos, zPos);
   mesh.rotation.set(rotX, rotY, rotZ);
   scene.add(mesh);
@@ -396,17 +399,17 @@ function spawnOpeningSpectacle(): void {
 function spawnConceptLayout(): void {
   // Exact travel distance over 75 frames at dt=1/60 starting speed=20 (+0.38/s) ≈ 25.3m
   const lead = 25.3;
-  // Prominent foreground document floating clearly in open center between runner and barrier
-  addPickup('doc', 0, 0.62, -1.8 - lead, 0.3, 0.25, -0.22, 0.20, 0.22);
+  // Prominent hero foreground document fluttering diagonally between runner and barrier
+  addPickup('doc', 0, 0.56, -1.65 - lead, 0.3, 0.12, -0.22, 0.30, 0.52, 1.20);
   // Unbroken curving S-ribbon of 14 tilted flying tax documents down open center lane
   for (let i = 0; i < 14; i++) {
     const t = i / 13;
     const zTarget = -3.6 - t * 32.0;
     const curveX = 0.28 + Math.sin(t * Math.PI * 0.85) * 0.22 - t * 0.24;
-    const yArc = 0.62 + Math.sin(t * Math.PI) * 0.24;
-    const rZ = (Math.random() - 0.5) * 0.58;
-    const rY = (Math.random() - 0.5) * 0.72;
-    const rX = 0.18 + Math.random() * 0.24;
+    const yArc = 0.66 + Math.sin(t * Math.PI) * 0.28;
+    const rZ = (Math.random() - 0.5) * 0.84;
+    const rY = (Math.random() - 0.5) * 1.0;
+    const rX = 0.42 + Math.random() * 0.33;
     addPickup('doc', 0, yArc, zTarget - lead, i * 0.42, curveX, rZ, rY, rX);
   }
   // Barrier large in right foreground lane, yellow van visible further down right lane
@@ -758,7 +761,7 @@ function update(dt: number): void {
     const dx = p.mesh.position.x - playerX;
     const dy = p.mesh.position.y - (playerY + 0.95);
     const dz = p.z - PLAYER_Z;
-    if (dx * dx + dy * dy + dz * dz < (p.kind === 'doc' ? 1.95 : 1.75) ** 2) {
+    if (SHOT !== 'gameplay' && dx * dx + dy * dy + dz * dz < (p.kind === 'doc' ? 1.95 : 1.75) ** 2) {
       if (p.kind === 'doc') {
         runDocs += 1;
         save.totalDocs += 1;

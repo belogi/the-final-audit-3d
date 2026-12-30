@@ -19,7 +19,7 @@ import {
 const BUILDING_PALETTES: { wall: string; roof: string; awning: string; stripe?: string }[] = [
   { wall: '#e07840', roof: '#4a4f57', awning: '#efe3c8', stripe: '#b5523b' }, // terracotta + striped cream/terracotta awning
   { wall: '#e8b252', roof: '#5b5f66', awning: '#efe3c8' }, // golden ochre + cream canvas
-  { wall: '#c95a42', roof: '#4d525a', awning: '#efe3c8', stripe: '#b5523b' }, // brick red + striped cream/terracotta awning
+  { wall: '#c95a42', roof: '#4d525a', awning: '#efe3c8' }, // brick red + warm cream canvas
   { wall: '#f0e0b2', roof: '#545860', awning: '#efe3c8' }, // pale cream + cream canvas
   { wall: '#d87a6c', roof: '#4f545c', awning: '#efe3c8' }, // dusty salmon + cream canvas
   { wall: '#edc464', roof: '#62483f', awning: '#7f3535' }, // warm yellow + single red accent canvas
@@ -42,37 +42,53 @@ function createShopInteriorTexture(): THREE.CanvasTexture {
   c.width = 256;
   c.height = 192;
   const ctx = c.getContext('2d')!;
-  // Muted warm-brown café interior depth (no harsh glowing orange rectangle!)
+  // Cozy golden-amber lit café/bookshop interior behind glass reflections
   const bg = ctx.createLinearGradient(0, 0, 0, 192);
-  bg.addColorStop(0.0, '#2c2620');
-  bg.addColorStop(0.45, '#544535');
-  bg.addColorStop(1.0, '#7a6349');
+  bg.addColorStop(0.0, '#4c3420');
+  bg.addColorStop(0.45, '#b87638');
+  bg.addColorStop(0.82, '#e3a858');
+  bg.addColorStop(1.0, '#c88b42');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 256, 192);
 
-  // Subtle soft pendant warmth inside upper window
-  const glow = ctx.createRadialGradient(128, 60, 6, 128, 60, 74);
-  glow.addColorStop(0.0, 'rgba(240, 214, 162, 0.34)');
-  glow.addColorStop(0.55, 'rgba(196, 158, 108, 0.12)');
-  glow.addColorStop(1.0, 'rgba(196, 158, 108, 0)');
+  // Warm pendant lamp glow inside upper-center window
+  const glow = ctx.createRadialGradient(128, 62, 8, 128, 62, 92);
+  glow.addColorStop(0.0, 'rgba(255, 224, 146, 0.72)');
+  glow.addColorStop(0.48, 'rgba(246, 201, 120, 0.42)');
+  glow.addColorStop(1.0, 'rgba(217, 138, 60, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, 256, 192);
 
-  // Crisp interior window display silhouettes (shelves, hanging lamps, counter)
-  ctx.fillStyle = 'rgba(26, 20, 16, 0.45)';
-  ctx.fillRect(0, 132, 256, 60);
-  ctx.fillRect(24, 84, 62, 48);
-  ctx.fillRect(168, 92, 58, 40);
-  ctx.fillRect(126, 0, 3, 48);
-  ctx.fillRect(118, 46, 19, 8);
-
-  // Soft cool daylight sky reflection over glass
-  ctx.fillStyle = 'rgba(196, 222, 244, 0.18)';
+  // Crisp café/bookshop interior silhouettes (counter, shelves, hanging lamp, bottles)
+  ctx.fillStyle = 'rgba(46, 28, 16, 0.58)';
+  ctx.fillRect(0, 136, 256, 56);
+  ctx.fillRect(20, 82, 64, 54);
+  ctx.fillRect(172, 90, 62, 46);
+  ctx.fillRect(126, 0, 3, 46);
   ctx.beginPath();
-  ctx.moveTo(22, 192);
-  ctx.lineTo(70, 192);
-  ctx.lineTo(146, 0);
-  ctx.lineTo(98, 0);
+  ctx.arc(128, 52, 16, Math.PI, 0);
+  ctx.fill();
+  // Subtle warm shelf highlights
+  ctx.fillStyle = 'rgba(255, 232, 168, 0.40)';
+  ctx.fillRect(28, 92, 14, 18);
+  ctx.fillRect(48, 96, 10, 14);
+  ctx.fillRect(184, 102, 16, 16);
+
+  // Crisp diagonal cool daylight sky reflection streaks over warm glass
+  ctx.fillStyle = 'rgba(208, 230, 248, 0.24)';
+  ctx.beginPath();
+  ctx.moveTo(20, 192);
+  ctx.lineTo(68, 192);
+  ctx.lineTo(148, 0);
+  ctx.lineTo(100, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.beginPath();
+  ctx.moveTo(154, 192);
+  ctx.lineTo(176, 192);
+  ctx.lineTo(240, 0);
+  ctx.lineTo(218, 0);
   ctx.closePath();
   ctx.fill();
 
@@ -159,11 +175,11 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   const sidewalkMat = makeToon({ map: paverTex, color: 0xffffff });
   const curbMat = makeToon({ color: 0xa9a49b });
   const curbTopMat = makeToon({ color: 0xc8c2b8 });
-  const laneLineMat = makeToon({ color: 0xf8f6f0, emissive: 0xffffff, emissiveIntensity: 0.06 });
+  const laneLineMat = makeToon({ color: 0xe4dcc8, emissive: 0x000000, emissiveIntensity: 0, transparent: true, opacity: 0.72 });
   const trimMat = makeToon({ color: 0xf6efe0 });
   const plinthMat = makeToon({ color: 0xb7ac98 });
   const shopGlassMat = makeToon({ map: createShopInteriorTexture(), color: 0xffffff });
-  const shopGlassShadedMat = makeToon({ map: shopGlassMat.map!, color: 0x8a8278 });
+  const shopGlassShadedMat = makeToon({ map: shopGlassMat.map!, color: 0xa89b8d });
   const doorGlassMat = makeToon({ color: 0x7ca2c0 });
   const doorMat = makeToon({ color: 0x6b4125 });
   const doorPanelMat = makeToon({ color: 0x54321c });
@@ -181,14 +197,14 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   const potMat = makeToon({ color: 0xb45c36 });
   const cupMat = makeToon({ color: 0xfdfaf2 });
 
-  // Soft contact-AO gradient strip (grounds walls, curbs, and facades)
+  // Soft contact-AO gradient strip (grounds walls, curbs, and awnings)
   const aoCanvas = document.createElement('canvas');
   aoCanvas.width = 64;
   aoCanvas.height = 8;
   const aoCtx = aoCanvas.getContext('2d')!;
   const aoGrad = aoCtx.createLinearGradient(0, 0, 64, 0);
-  aoGrad.addColorStop(0, 'rgba(34, 24, 16, 0.30)');
-  aoGrad.addColorStop(0.45, 'rgba(34, 24, 16, 0.12)');
+  aoGrad.addColorStop(0, 'rgba(34, 24, 16, 0.48)');
+  aoGrad.addColorStop(0.45, 'rgba(34, 24, 16, 0.20)');
   aoGrad.addColorStop(1, 'rgba(34, 24, 16, 0.0)');
   aoCtx.fillStyle = aoGrad;
   aoCtx.fillRect(0, 0, 64, 8);
@@ -200,6 +216,26 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     depthWrite: false,
   });
   applyWorldCurve(aoStripMat, 'curvedAO');
+
+  // Soft radial contact AO disc for sidewalk café tables & potted plants
+  const propAOCanvas = document.createElement('canvas');
+  propAOCanvas.width = 64;
+  propAOCanvas.height = 64;
+  const propAOCtx = propAOCanvas.getContext('2d')!;
+  const propAOGrad = propAOCtx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  propAOGrad.addColorStop(0, 'rgba(30, 22, 16, 0.50)');
+  propAOGrad.addColorStop(0.55, 'rgba(30, 22, 16, 0.22)');
+  propAOGrad.addColorStop(1, 'rgba(30, 22, 16, 0.0)');
+  propAOCtx.fillStyle = propAOGrad;
+  propAOCtx.fillRect(0, 0, 64, 64);
+  const propAOTex = new THREE.CanvasTexture(propAOCanvas);
+  propAOTex.colorSpace = THREE.SRGBColorSpace;
+  const propAOMat = new THREE.MeshBasicMaterial({
+    map: propAOTex,
+    transparent: true,
+    depthWrite: false,
+  });
+  applyWorldCurve(propAOMat, 'curvedPropAO');
 
   const stuccoMats = BUILDING_PALETTES.map((p) => makeToon({ map: createStuccoTexture(p.wall), color: 0xffffff }));
   const roofMats = BUILDING_PALETTES.map((p) => makeToon({ color: p.roof }));
@@ -225,13 +261,15 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     upperFloors: number,
     widthM: number,
     heightM: number,
-    pedimentStyle: number
+    pedimentStyle: number,
+    variant = 0
   ): THREE.MeshToonMaterial {
-    const key = `${pIdx}_${upperFloors}_${widthM}_${pedimentStyle % 2}`;
+    const vIdx = Math.abs(variant) % 4;
+    const key = `${pIdx}_${upperFloors}_${widthM}_${pedimentStyle % 2}_${vIdx}`;
     let mat = facadeMatCache.get(key);
     if (!mat) {
       mat = makeToon({
-        map: createFacadeTexture(BUILDING_PALETTES[pIdx].wall, upperFloors, widthM, heightM, pedimentStyle % 2),
+        map: createFacadeTexture(BUILDING_PALETTES[pIdx].wall, upperFloors, widthM, heightM, pedimentStyle % 2, vIdx),
         color: 0xffffff,
       });
       facadeMatCache.set(key, mat);
@@ -374,7 +412,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     const h = 3.4 + upperFloors * 2.7 + 0.6;
     const depth = 6.2;
 
-    const facadeMat = getFacadeMat(pIdx, upperFloors, w, h, seed);
+    const facadeMat = getFacadeMat(pIdx, upperFloors, w, h, seed, Math.abs(seed) % 4);
     const sideMat = stuccoMats[pIdx];
     const wallMats = [
       side < 0 ? facadeMat : sideMat, // +X
@@ -481,6 +519,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     const doorZ = -w * 0.24;
     const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.40, 1.40), trimMat);
     doorFrame.position.set(faceX - side * 0.02, 1.24, doorZ);
+    addSoftOutline(doorFrame, 1.022);
     hg.add(doorFrame);
     const doorStep = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.18, 1.52), plinthMat);
     doorStep.position.set(faceX - side * 0.16, 0.16, doorZ);
@@ -526,12 +565,15 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     const fX = faceX - side * 0.08;
     const sTop = new THREE.Mesh(new THREE.BoxGeometry(fDepth, fBarThick, shopW + fBarThick * 2), trimMat);
     sTop.position.set(fX, 1.56 + 0.83 + fBarThick / 2, shopZ);
+    addSoftOutline(sTop, 1.022);
     hg.add(sTop);
     const sSideL = new THREE.Mesh(new THREE.BoxGeometry(fDepth, 1.66, fBarThick), trimMat);
     sSideL.position.set(fX, 1.56, shopZ - shopW / 2 - fBarThick / 2);
+    addSoftOutline(sSideL, 1.022);
     hg.add(sSideL);
     const sSideR = new THREE.Mesh(new THREE.BoxGeometry(fDepth, 1.66, fBarThick), trimMat);
     sSideR.position.set(fX, 1.56, shopZ + shopW / 2 + fBarThick / 2);
+    addSoftOutline(sSideR, 1.022);
     hg.add(sSideR);
     // Crisp dark thin cross mullions directly in front of glass
     const sMulV = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.66, 0.042), ironMat);
@@ -542,6 +584,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     hg.add(sMulH);
     const sSill = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.13, shopW + 0.36), trimMat);
     sSill.position.set(faceX - side * 0.11, 0.66, shopZ);
+    addSoftOutline(sSill, 1.022);
     hg.add(sSill);
 
     // === CREAM / STRIPED CANVAS AWNING WITH SCALLOPED VALANCE ===
@@ -550,12 +593,20 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
       const awTop = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.07, awW), awningTopMats[pIdx]);
       awTop.position.set(faceX - side * 0.55, 2.74, shopZ);
       awTop.rotation.z = side * 0.42;
+      addSoftOutline(awTop, 1.022);
       hg.add(awTop);
 
       const valance = new THREE.Mesh(new THREE.PlaneGeometry(awW, 0.40), awningValanceMats[pIdx]);
       valance.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
       valance.position.set(faceX - side * 1.11, 2.34, shopZ);
       hg.add(valance);
+
+      // Subtle shadow strip cast on the ground-floor wall right beneath the awning
+      const awShadow = new THREE.Mesh(new THREE.PlaneGeometry(awW, 0.56), aoStripMat);
+      awShadow.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+      awShadow.rotation.z = -Math.PI / 2;
+      awShadow.position.set(faceX - side * 0.035, 2.66, shopZ);
+      hg.add(awShadow);
     }
 
     // === SWEDISH FLAG PROJECTED OUT FROM WALL (clear of window panes!) ===
@@ -584,16 +635,20 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
       hg.add(flag);
     }
 
-    // === ORNATE WALL-BRACKET LANTERN on alternating houses ===
-    if (Math.abs(seed) % 2 === 0) {
+    // === ORNATE WALL-BRACKET LANTERN (prominent on left foreground & alternating right houses) ===
+    if (Math.abs(seed) % 2 === 0 || (side < 0 && Math.abs(seed) % 3 === 1)) {
       addWallLantern(hg, faceX, side, 4.15, -w * 0.02);
     }
 
     // === SIDEWALK CAFÉ BISTRO SET OR CLUSTERED POTTED PLANT ===
-    const wantCafe = Math.abs(seed) % 3 === 1 || (side < 0 && Math.abs(seed) % 4 === 2);
+    const wantCafe = Math.abs(seed) % 3 === 1 || (side < 0 && Math.abs(seed) % 3 !== 0);
     if (!wantCafe && Math.abs(seed) % 3 === 0) {
       const potX = faceX - side * 0.72;
       const potZ = -w * 0.02;
+      const potAO = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.88), propAOMat);
+      potAO.rotation.x = -Math.PI / 2;
+      potAO.position.set(potX, 0.246, potZ);
+      hg.add(potAO);
       const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.18, 0.44, 10), potMat);
       pot.position.set(potX, 0.34, potZ);
       hg.add(pot);
@@ -618,6 +673,10 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     } else if (wantCafe) {
       const tableX = faceX - side * 1.15;
       const tableZ = shopZ;
+      const tableAO = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 2.25), propAOMat);
+      tableAO.rotation.x = -Math.PI / 2;
+      tableAO.position.set(tableX, 0.246, tableZ);
+      hg.add(tableAO);
       const table = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.50, 0.05, 14), woodMat);
       table.position.set(tableX, 0.88, tableZ);
       addSoftOutline(table, 1.03);
