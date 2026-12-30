@@ -841,34 +841,6 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     const sSuit = cloneCharacterPart('RunnerTorsoSuit', runnerMatBindings, 1.03, curved, addOutline);
     const sDress = cloneCharacterPart('RunnerTorsoDress', runnerMatBindings, 1.03, curved, addOutline);
     if (sSuit && sDress) {
-      sSuit.traverse((o) => {
-        if (o.name.startsWith('R_CollarWing')) {
-          o.position.z += 0.024;
-        } else if (o.name.startsWith('R_Collar')) {
-          o.position.z += 0.004;
-          o.scale.set(0.95, 0.72, 0.95);
-        } else if (o.name.startsWith('R_ShirtV')) {
-          o.position.z += 0.022;
-          o.position.y += 0.004;
-          o.scale.set(0.90, 0.96, 1.0);
-        } else if (o.name.startsWith('R_TieKnot')) {
-          o.position.z += 0.036;
-          o.scale.set(0.88, 0.88, 0.88);
-        } else if (o.name.startsWith('R_TieBlade')) {
-          o.position.z += 0.038;
-          o.scale.set(1.06, 1.0, 1.0);
-        } else if (o.name.startsWith('R_Lapel')) {
-          o.position.z += 0.032;
-          o.scale.set(1.0, 1.0, 1.0);
-        }
-      });
-      sDress.traverse((o) => {
-        if (o.name.startsWith('R_DressSkirt')) {
-          o.scale.set(1.14, 1.0, 1.36);
-        } else if (o.name.startsWith('R_DressBodice')) {
-          o.scale.set(1.04, 1.0, 1.06);
-        }
-      });
       glbSuitTorso = sSuit;
       glbDressTorso = sDress;
       torsoGroup.add(sSuit);
@@ -895,7 +867,7 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
         arm.shoulder.visible = false;
         arm.upper.visible = false;
         arm.pivot.position.y = 0.455;
-        sUp.scale.set(0.88, 0.98, 0.88);
+        sUp.scale.set(0.96, 1.0, 0.96);
         arm.pivot.add(sUp);
       }
       const sLo = cloneCharacterPart('RunnerArmForearm', runnerMatBindings, 1.038, curved, addOutline);
@@ -1371,9 +1343,9 @@ export function createOfficerRig(curved = true): OfficerRig {
   const papers = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.26, 0.40), whiteMat);
   papers.position.set(-0.01, 0.04, -0.04);
   folder.add(papers);
-  folder.scale.setScalar(1.22);
-  folder.position.set(0.17, -0.11, -0.06);
-  folder.rotation.set(0.45, 0.20, -0.22);
+  folder.scale.setScalar(1.18);
+  folder.position.set(0.24, -0.13, -0.03);
+  folder.rotation.set(0.45, 0.22, -0.28);
   rightArm.forearm.add(folder);
 
   // Dark Clipboard with crisp red AUDIT stamp (smaller & angled naturally!)
@@ -1400,7 +1372,7 @@ export function createOfficerRig(curved = true): OfficerRig {
 
   // Title-only vertical clipboard cloned BEFORE reparenting gameplay clipboard (stays on rightArm forearm!)
   const titleClipboard = clipboard.clone();
-  titleClipboard.position.set(-0.04, -0.24, 0.08);
+  titleClipboard.position.set(0.04, -0.22, -0.03);
   titleClipboard.rotation.set(1.88, 0.12, -0.24);
   titleClipboard.scale.setScalar(1.14);
   titleClipboard.visible = false;

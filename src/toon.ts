@@ -774,15 +774,15 @@ export function createSkatteverketBackTexture(): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(512, 160);
   ctx.clearRect(0, 0, 512, 160);
 
-  ctx.font = '900 56px "Arial Black", system-ui, sans-serif';
+  ctx.font = '900 54px "Arial Black", system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = 'rgba(10, 22, 42, 0.90)';
+  ctx.strokeStyle = 'rgba(10, 22, 42, 0.92)';
   ctx.lineWidth = 10;
-  ctx.strokeText('SKATTEVERKET', 256, 82, 390);
+  ctx.strokeText('SKATTEVERKET', 256, 82, 420);
   ctx.fillStyle = '#ffffff';
-  ctx.fillText('SKATTEVERKET', 256, 82, 390);
+  ctx.fillText('SKATTEVERKET', 256, 82, 420);
 
   const tex = new THREE.CanvasTexture(c);
   tex.flipY = false;

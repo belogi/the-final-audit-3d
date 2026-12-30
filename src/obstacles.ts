@@ -125,78 +125,30 @@ let obstacleAOMatCache: THREE.MeshBasicMaterial | null = null;
 export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; halfZ: number; height: number; jumpable: boolean } {
   const glbClone = cloneObstacleModel(kind);
   if (glbClone) {
+    const wrap = new THREE.Group();
+    wrap.add(glbClone);
     if (kind === 'barrier') {
-      glbClone.traverse((obj) => {
-        if (!(obj instanceof THREE.Mesh)) return;
-        const softenRed = (m: THREE.Material): THREE.Material => {
-          if (m instanceof THREE.MeshToonMaterial) {
-            if (m.map) {
-              const c = m.clone();
-              c.color.setHex(0xe2d2cc);
-              return c;
-            }
-            if (m.color.r > 0.6 && m.color.g < 0.35 && m.color.b < 0.35) {
-              const c = m.clone();
-              c.color.set('#c0392b');
-              return c;
-            }
-          }
-          return m;
-        };
-        if (Array.isArray(obj.material)) obj.material = obj.material.map(softenRed);
-        else if (obj.material) obj.material = softenRed(obj.material);
-      });
-      glbClone.scale.set(1.25, 1.2, 1.4);
-      const wrap = new THREE.Group();
-      wrap.add(glbClone);
-      const capMat = makeToon({ color: 0x262b33 });
-      const boltMat = makeToon({ color: 0x94a3b8 });
-      for (const sx of [-1.10, 1.10]) {
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.84, 0.30), capMat);
-        cap.position.set(sx, 0.78, 0);
-        addOutline(cap, 1.05);
-        wrap.add(cap);
-        const capRound = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.84, 12), capMat);
-        capRound.position.set(sx + Math.sign(sx) * 0.05, 0.78, 0);
-        addOutline(capRound, 1.045);
-        wrap.add(capRound);
-        for (const by of [0.60, 0.96]) {
-          const bolt = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), boltMat);
-          bolt.position.set(sx, by, 0.16);
-          wrap.add(bolt);
-        }
-      }
-      const ao = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.5), getObstacleAOMat());
+      const ao = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.4), getObstacleAOMat());
       ao.rotation.x = -Math.PI / 2;
       ao.position.y = 0.02;
       wrap.add(ao);
-      return { group: wrap, ...OBSTACLE_SPECS[kind] };
     } else if (kind === 'van') {
-      glbClone.traverse((obj) => {
-        if (!(obj instanceof THREE.Mesh)) return;
-        const brighten = (m: THREE.Material): THREE.Material => {
-          if (m instanceof THREE.MeshToonMaterial && m.color.r > 0.55 && m.color.g > 0.4 && m.color.b < 0.35) {
-            const c = m.clone();
-            c.color.multiplyScalar(1.12);
-            c.emissive.setHex(0xfacc15);
-            c.emissiveIntensity = 0.14;
-            return c;
-          }
-          return m;
-        };
-        if (Array.isArray(obj.material)) obj.material = obj.material.map(brighten);
-        else if (obj.material) obj.material = brighten(obj.material);
-      });
-      const wrap = new THREE.Group();
-      wrap.add(glbClone);
-      const ao = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.2), getObstacleAOMat());
+      const ao = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 4.9), getObstacleAOMat());
       ao.rotation.x = -Math.PI / 2;
       ao.position.y = 0.02;
       wrap.add(ao);
-      return { group: wrap, ...OBSTACLE_SPECS[kind] };
+    } else if (kind === 'tram') {
+      const ao = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 9.4), getObstacleAOMat());
+      ao.rotation.x = -Math.PI / 2;
+      ao.position.y = 0.02;
+      wrap.add(ao);
+    } else if (kind === 'bike') {
+      const ao = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.3), getObstacleAOMat());
+      ao.rotation.x = -Math.PI / 2;
+      ao.position.y = 0.02;
+      wrap.add(ao);
     }
-    const spec = OBSTACLE_SPECS[kind];
-    return { group: glbClone, ...spec };
+    return { group: wrap, ...OBSTACLE_SPECS[kind] };
   }
 
   const g = new THREE.Group();

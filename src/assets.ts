@@ -122,11 +122,27 @@ export function cloneCharacterPart(
   });
 
   for (const obj of meshes) {
-    obj.castShadow = true;
+    const isDecal =
+      obj.name.includes('O_BackPatch') ||
+      obj.name.includes('O_ClipSheet');
+    obj.castShadow = !isDecal;
     obj.receiveShadow = false;
-    const matName = Array.isArray(obj.material) ? obj.material[0]?.name : obj.material?.name;
+    const srcMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+    const matName = srcMat?.name;
     if (matName && materialBindings[matName]) {
-      obj.material = materialBindings[matName];
+      const bound = materialBindings[matName];
+      if (
+        (srcMat instanceof THREE.MeshStandardMaterial || srcMat instanceof THREE.MeshPhysicalMaterial) &&
+        srcMat.map &&
+        bound instanceof THREE.MeshToonMaterial &&
+        !bound.map
+      ) {
+        srcMat.map.colorSpace = THREE.SRGBColorSpace;
+        srcMat.map.anisotropy = 4;
+        bound.map = srcMat.map;
+        bound.needsUpdate = true;
+      }
+      obj.material = bound;
     }
     // Skip hull outlines on tiny eye glints/irises/teeth/decals/glasses/buttons/laces so details stay razor-sharp
     const skipOutline =
@@ -148,7 +164,12 @@ export function cloneCharacterPart(
       obj.name.includes('O_Gl') ||
       obj.name.includes('O_Button') ||
       obj.name.includes('R_Button') ||
+      obj.name.includes('R_Belt') ||
+      obj.name.includes('R_Pocket') ||
+      obj.name.includes('R_BackSeam') ||
+      obj.name.includes('R_BackVent') ||
       obj.name.includes('R_Lace') ||
+      obj.name.includes('R_ShoeStripe') ||
       obj.name.includes('R_ShirtCuff') ||
       obj.name.includes('R_Collar') ||
       obj.name.includes('R_ShirtV') ||
@@ -158,7 +179,10 @@ export function cloneCharacterPart(
       obj.name.includes('O_ShirtCollar') ||
       obj.name.includes('O_ShirtV') ||
       obj.name.includes('O_TieKnot') ||
-      obj.name.includes('O_TieBlade');
+      obj.name.includes('O_TieBlade') ||
+      obj.name.includes('O_LanyardCord') ||
+      obj.name.includes('O_WeltPocket') ||
+      obj.name.includes('O_BadgeStrip');
     if (!skipOutline && addOutlineFn && outlineThickness > 1.0) {
       addOutlineFn(obj, outlineThickness, curved);
     }
