@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 export const curveUniforms = {
-  uCurveX: { value: -0.00115 },
-  uCurveY: { value: -0.00038 },
+  uCurveX: { value: -0.0019 },
+  uCurveY: { value: -0.00012 },
 };
 
 let sharedGradientMap: THREE.DataTexture | null = null;
@@ -151,13 +151,13 @@ function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCo
 
 export function createCobbleTexture(): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(512, 512);
-  // Soft warm grey-beige mortar matching Gamla Stan concept art
-  ctx.fillStyle = '#7a7570';
+  // Warm sandstone mortar matching Gamla Stan concept art
+  ctx.fillStyle = '#857868';
   ctx.fillRect(0, 0, 512, 512);
 
   const rows = 14;
   const rowH = 512 / rows;
-  const shades = ['#a7a39c', '#9c968e', '#b2ada5', '#8f8a83', '#aaa49a', '#bdb6ab'];
+  const shades = ['#b8a68e', '#a99880', '#c2b39c', '#9e8e78', '#b3a08a', '#c9bba3'];
 
   for (let r = 0; r < rows; r++) {
     const cols = 9;
@@ -179,11 +179,11 @@ export function createCobbleTexture(): THREE.CanvasTexture {
       ctx.roundRect(x, y, Math.max(8, w), Math.max(8, h), 8);
       ctx.fill();
       // Subtle top-left highlight & bottom-right bevel shadow
-      ctx.fillStyle = 'rgba(255, 250, 238, 0.22)';
+      ctx.fillStyle = 'rgba(255, 248, 232, 0.22)';
       ctx.beginPath();
       ctx.roundRect(x + 2, y + 1.5, Math.max(4, w - 7), h * 0.34, 4);
       ctx.fill();
-      ctx.fillStyle = 'rgba(42, 34, 28, 0.16)';
+      ctx.fillStyle = 'rgba(48, 36, 26, 0.14)';
       ctx.beginPath();
       ctx.roundRect(x + 4, y + h * 0.68, Math.max(4, w - 5), h * 0.28, 4);
       ctx.fill();
@@ -193,32 +193,34 @@ export function createCobbleTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(4, 8);
+  tex.repeat.set(3, 6);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.anisotropy = 16;
   return tex;
 }
 
 export function createPaverTexture(): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = '#c9c4ba';
+  ctx.fillStyle = '#d9ccb4';
   ctx.fillRect(0, 0, 256, 256);
 
-  // Larger grey flagstones matching concept sidewalks
+  // Warm beige flagstones matching concept sidewalks
   const rows = 2;
   const cols = 2;
   const cw = 256 / cols;
   const ch = 256 / rows;
-  const shades = ['#cfc9bf', '#c5bfb5', '#d4cec4', '#beb8ae'];
+  const shades = ['#d9ccb4', '#d2c4ab', '#dfd3bd', '#ccbda4'];
   for (let r = 0; r < rows; r++) {
     for (let k = 0; k < cols; k++) {
       ctx.fillStyle = shades[(r * 3 + k) % shades.length];
       ctx.fillRect(k * cw + 2, r * ch + 2, cw - 4, ch - 4);
-      ctx.fillStyle = 'rgba(255, 252, 245, 0.14)';
+      ctx.fillStyle = 'rgba(255, 250, 238, 0.16)';
       ctx.fillRect(k * cw + 4, r * ch + 4, cw - 8, 8);
     }
   }
-  ctx.strokeStyle = '#9c968c';
+  ctx.strokeStyle = '#b5a68f';
   ctx.lineWidth = 3;
   for (let i = 0; i <= cols; i++) {
     ctx.beginPath();
@@ -238,7 +240,9 @@ export function createPaverTexture(): THREE.CanvasTexture {
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(1.5, 4.5);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.anisotropy = 16;
   return tex;
 }
 

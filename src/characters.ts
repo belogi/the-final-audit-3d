@@ -406,14 +406,14 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
   ventLine.position.set(0, 0.18, -0.14);
   torsoGroup.add(ventLine);
 
-  // Flowing crimson red tie tail streaming back over the left shoulder (clearly visible in chase view!)
-  const tieTailGeo = new THREE.ConeGeometry(0.058, 0.56, 4);
+  // Flowing crimson red tie tail streaming up and back over the runner's right shoulder (-X)
+  const tieTailGeo = new THREE.ConeGeometry(0.056, 0.48, 4);
   tieTailGeo.rotateX(-Math.PI / 2);
-  tieTailGeo.scale(1.15, 0.24, 1.0);
-  tieTailGeo.translate(0, 0, -0.28);
+  tieTailGeo.scale(1.1, 0.28, 1.0);
+  tieTailGeo.translate(0, 0, -0.24);
   const tieTail = new THREE.Mesh(tieTailGeo, accentMat);
-  tieTail.position.set(-0.08, 0.52, -0.14);
-  tieTail.rotation.set(0.16, -0.58, 0.14);
+  tieTail.position.set(-0.07, 0.56, -0.02);
+  tieTail.rotation.set(0.36, 0.42, -0.18);
   addOutline(tieTail, 1.06, curved);
   torsoGroup.add(tieTail);
 
@@ -548,11 +548,11 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
   const leftArm = makeArm(-1);
   const rightArm = makeArm(1);
 
-  // Briefcase in RIGHT hand (shifted slightly outward so it reads cleanly mid-sprint!)
+  // Briefcase in character's RIGHT hand (-X in +Z-facing space: screen-left on title, screen-right in chase!)
   const briefcase = makeBriefcase(curved);
-  briefcase.position.set(0.06, -0.45, 0.02);
+  briefcase.position.set(-0.06, -0.45, 0.02);
   briefcase.rotation.y = Math.PI / 2;
-  rightArm.forearm.add(briefcase);
+  leftArm.forearm.add(briefcase);
 
   // === LEGS (Rounded Capsule thigh + bent shin + chunky sneaker) ===
   function makeLeg(side: number): { pivot: THREE.Group; shin: THREE.Group; upperMesh: THREE.Mesh; shinMesh: THREE.Mesh; shoeSlot: THREE.Group } {
@@ -883,26 +883,26 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     body.scale.set(1, 1, 1);
 
     if (mode === 'heroLunge') {
-      // Dynamic concept-art Title Screen lunge: wide diagonal stance, hand adjusting tie, briefcase low!
+      // Dynamic concept-art Title Screen lunge: deep bent knees, forward lean, left hand gripping tie, briefcase on right!
       const bob = Math.sin(t * 2.4) * 0.02;
-      body.position.y = -0.06 + bob;
-      body.rotation.set(0.08, 0.24, -0.05);
-      head.rotation.set(-0.05, -0.18 + Math.sin(t * 1.4) * 0.05, 0.03);
+      body.position.y = -0.11 + bob;
+      body.rotation.set(0.14, 0.22, -0.05);
+      head.rotation.set(-0.08, -0.16 + Math.sin(t * 1.4) * 0.05, 0.03);
 
-      // Left arm (viewer's LEFT): raised bent across chest right to crimson tie knot!
-      leftArm.pivot.rotation.set(-1.12, -0.58, -0.22);
-      leftArm.forearm.rotation.set(-1.38, 0.22, 0.24);
+      // Character's LEFT arm (+X, viewer's RIGHT): bent across chest right onto the crimson tie knot!
+      rightArm.pivot.rotation.set(-0.9, 0.0, -0.1);
+      rightArm.forearm.rotation.set(-1.6, 0.0, -1.0);
 
-      // Right arm (viewer's RIGHT): extended low holding leather briefcase clearly beside thigh
-      rightArm.pivot.rotation.set(0.18, 0.0, 0.42);
-      rightArm.forearm.rotation.set(-0.26, 0, -0.08);
-      briefcase.rotation.set(0.08, 0, -0.22 + Math.sin(t * 2.1) * 0.04);
+      // Character's RIGHT arm (-X, viewer's LEFT): extended low holding leather briefcase clearly beside thigh
+      leftArm.pivot.rotation.set(0.18, 0.0, -0.44);
+      leftArm.forearm.rotation.set(-0.24, 0, 0.08);
+      briefcase.rotation.set(0.06, 0, 0.22 + Math.sin(t * 2.1) * 0.04);
 
-      // Wide confident lunge stance: right knee forward bent, left leg extended back/out
-      leftLeg.pivot.rotation.set(0.40, 0, -0.28);
-      leftLeg.shin.rotation.x = 0.12;
-      rightLeg.pivot.rotation.set(-0.56, 0, 0.28);
-      rightLeg.shin.rotation.x = 0.54;
+      // Wide dynamic lunge stance with deeper knee bend
+      leftLeg.pivot.rotation.set(0.46, 0, -0.28);
+      leftLeg.shin.rotation.x = 0.28;
+      rightLeg.pivot.rotation.set(-0.68, 0, 0.26);
+      rightLeg.shin.rotation.x = 0.72;
 
       // Hide trailing rear tie blade during front-facing title pose
       tieTail.visible = false;
@@ -910,10 +910,10 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
       // Legacy heroic title pose
       body.position.y = Math.sin(t * 2.6) * 0.03;
       head.rotation.set(-0.04, Math.sin(t * 1.4) * 0.08, 0);
-      leftArm.pivot.rotation.set(-0.55, 0, -0.35);
-      leftArm.forearm.rotation.set(-0.85, 0, 0);
-      rightArm.pivot.rotation.set(0.18, 0, 0.25);
-      rightArm.forearm.rotation.set(-0.25, 0, 0);
+      leftArm.pivot.rotation.set(0.18, 0, -0.25);
+      leftArm.forearm.rotation.set(-0.25, 0, 0);
+      rightArm.pivot.rotation.set(-0.55, 0, 0.35);
+      rightArm.forearm.rotation.set(-0.85, 0, 0);
       leftLeg.pivot.rotation.set(-0.18, 0, -0.06);
       rightLeg.pivot.rotation.set(0.16, 0, 0.06);
       leftLeg.shin.rotation.x = 0.24;
@@ -936,7 +936,7 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     } else if (mode === 'run') {
       const s = Math.sin(ph);
       body.position.y = Math.abs(s) * 0.13;
-      body.rotation.x = 0.25; // energetic forward sprint lean!
+      body.rotation.x = 0.26; // energetic forward sprint lean!
       body.rotation.y = Math.sin(ph) * 0.07;
       head.rotation.set(-0.18, Math.sin(ph * 0.5) * 0.06, 0);
 
@@ -945,22 +945,24 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
       leftLeg.shin.rotation.x = Math.max(0.10, -Math.cos(ph) * 0.48 + 0.26);
       rightLeg.shin.rotation.x = Math.max(0.10, Math.cos(ph) * 0.48 + 0.26);
 
-      leftArm.pivot.rotation.x = -s * 0.88;
-      leftArm.pivot.rotation.z = -0.26;
-      leftArm.forearm.rotation.x = -0.82;
+      // Character's RIGHT arm (-X, screen-right in chase): carries briefcase cleanly!
+      leftArm.pivot.rotation.x = s * 0.68;
+      leftArm.pivot.rotation.z = -0.34;
+      leftArm.forearm.rotation.x = -0.45;
+      briefcase.rotation.set(0, 0, -s * 0.20);
 
-      rightArm.pivot.rotation.x = s * 0.68;
-      rightArm.pivot.rotation.z = 0.32;
-      rightArm.forearm.rotation.x = -0.45;
-      briefcase.rotation.set(0, 0, s * 0.20);
+      // Character's LEFT arm (+X, screen-left in chase): free sprint swing!
+      rightArm.pivot.rotation.x = -s * 0.88;
+      rightArm.pivot.rotation.z = 0.26;
+      rightArm.forearm.rotation.x = -0.82;
 
-      // Stream red tie clearly out to the side behind left shoulder!
+      // Stream red tie up and back over the right shoulder (-X, screen-right diagonal streamer)
       tieTail.visible = currentCfg.outfitType !== 'dress';
-      tieTail.position.set(-0.14, 0.45, -0.14);
+      tieTail.position.set(-0.10, 0.56, -0.05);
       tieTail.rotation.set(
-        0.08 + Math.sin(ph * 1.6) * 0.08,
-        -0.96 + Math.sin(ph * 1.3) * 0.18,
-        0.16 + Math.cos(ph) * 0.10
+        0.45 + Math.sin(ph * 1.5) * 0.10,
+        0.72 + Math.sin(ph * 1.3) * 0.14,
+        -0.20 + Math.cos(ph) * 0.08
       );
     } else if (mode === 'jump') {
       body.position.y = 0;
@@ -969,9 +971,9 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
       leftLeg.shin.rotation.x = 0.95;
       rightLeg.pivot.rotation.x = 0.5;
       rightLeg.shin.rotation.x = 0.6;
-      leftArm.pivot.rotation.set(-1.1, 0, -0.35);
-      rightArm.pivot.rotation.set(-0.35, 0, 0.38);
-      tieTail.rotation.y = Math.sin(t * 14) * 0.25;
+      leftArm.pivot.rotation.set(-0.35, 0, -0.38);
+      rightArm.pivot.rotation.set(-1.1, 0, 0.35);
+      tieTail.rotation.y = 0.42 + Math.sin(t * 14) * 0.20;
     } else if (mode === 'slide') {
       body.position.y = -0.28;
       body.rotation.x = -0.72;
@@ -1103,15 +1105,23 @@ export function createOfficerRig(curved = true): OfficerRig {
   tie.position.set(0, 1.15, 0.235);
   body.add(tie);
 
-  // Flapping White ID Lanyard Badge hanging on RIGHT hip/side (visible from back too!)
-  const lanyard = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.11, 0.018), whiteMat);
-  lanyard.position.set(0.24, 0.86, -0.06);
-  lanyard.rotation.z = -0.25;
+  // Dangling white ID lanyard badge on chest (thin dark cord + 0.09x0.12 white card, visible in all modes!)
+  const cordL = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.24, 0.012), blackMat);
+  cordL.position.set(-0.045, 1.24, 0.235);
+  cordL.rotation.z = -0.36;
+  body.add(cordL);
+  const cordR = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.24, 0.012), blackMat);
+  cordR.position.set(0.045, 1.24, 0.235);
+  cordR.rotation.z = 0.36;
+  body.add(cordR);
+  const lanyard = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.016), whiteMat);
+  lanyard.position.set(0.015, 1.07, 0.275);
+  lanyard.rotation.set(-0.14, 0, -0.06);
   addOutline(lanyard, 1.12, curved);
   body.add(lanyard);
-  const idStrip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.022, 0.022), redMat);
-  idStrip.position.set(0.24, 0.89, -0.06);
-  idStrip.rotation.z = -0.25;
+  const idStrip = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.024, 0.020), redMat);
+  idStrip.position.set(0.015, 1.105, 0.278);
+  idStrip.rotation.set(-0.14, 0, -0.06);
   body.add(idStrip);
 
   // === NECK & BALDING HEAD WITH GLASSES ===
@@ -1251,13 +1261,13 @@ export function createOfficerRig(curved = true): OfficerRig {
   clipboard.scale.setScalar(1.3);
   rightArmPivot.add(clipboard);
 
-  // Title-only vertical clipboard on officer's raised LEFT hand (viewer's RIGHT, AUDIT facing viewer!)
+  // Title-only vertical clipboard on officer's raised LEFT hand (+X = viewer's RIGHT, AUDIT facing viewer!)
   const titleClipboard = clipboard.clone();
-  titleClipboard.position.set(0.08, -0.44, 0.14);
-  titleClipboard.rotation.set(1.38, 0.0, 0.12);
-  titleClipboard.scale.setScalar(1.38);
+  titleClipboard.position.set(-0.08, -0.46, 0.14);
+  titleClipboard.rotation.set(1.42, 0.0, -0.10);
+  titleClipboard.scale.setScalar(1.42);
   titleClipboard.visible = false;
-  leftArmPivot.add(titleClipboard);
+  rightArmPivot.add(titleClipboard);
 
   // === LEGS (Full dark gray trousers + shoes!) ===
   function makeOfficerLeg(side: number): { pivot: THREE.Group; shin: THREE.Group } {
@@ -1294,21 +1304,23 @@ export function createOfficerRig(curved = true): OfficerRig {
   function animate(t: number, mode: 'chase' | 'shake' | 'caught'): void {
     const ph = t * 12.2 + 0.9;
     if (mode === 'shake') {
-      // Concept-art Title pose: charging forward toward viewer, vertical AUDIT clipboard raised, angry fist pumped!
+      // Concept-art Title pose: charging mid-stride toward viewer, right fist raised near head (viewer's LEFT), clipboard high (viewer's RIGHT)!
       folder.visible = false;
       clipboard.visible = false;
       titleClipboard.visible = true;
 
-      body.position.y = Math.abs(Math.sin(t * 7.5)) * 0.09;
-      body.rotation.set(0.18, 0.08, 0);
-      // Left arm (viewer's RIGHT) raised forward holding clipboard vertically facing camera
-      leftArmPivot.rotation.set(-1.38 + Math.sin(t * 6) * 0.08, -0.12, -0.45);
-      // Right arm (viewer's LEFT) raised high shaking an angry clenched fist!
-      rightArmPivot.rotation.set(-2.55 + Math.sin(t * 12) * 0.22, 0, 0.42);
-      leftLeg.pivot.rotation.x = Math.sin(t * 8) * 0.62;
-      rightLeg.pivot.rotation.x = -Math.sin(t * 8) * 0.62;
-      leftLeg.shin.rotation.x = 0.36;
-      rightLeg.shin.rotation.x = 0.36;
+      body.position.y = 0.04 + Math.abs(Math.sin(t * 7.5)) * 0.06;
+      body.rotation.set(0.20, -0.06, 0);
+      // Officer's RIGHT arm (-X, viewer's LEFT): raised high near head shaking angry clenched fist!
+      leftArmPivot.rotation.set(-2.62 + Math.sin(t * 12) * 0.16, 0, -0.38);
+      // Officer's LEFT arm (+X, viewer's RIGHT): raised high holding AUDIT clipboard vertically facing camera!
+      rightArmPivot.rotation.set(-1.72 + Math.sin(t * 6) * 0.06, 0.10, 0.42);
+      // Dynamic mid-stride running legs
+      const stride = Math.sin(t * 8);
+      leftLeg.pivot.rotation.x = -0.68 + stride * 0.18;
+      rightLeg.pivot.rotation.x = 0.64 - stride * 0.18;
+      leftLeg.shin.rotation.x = 0.62;
+      rightLeg.shin.rotation.x = 0.44;
     } else if (mode === 'caught') {
       folder.visible = true;
       clipboard.visible = true;
@@ -1352,14 +1364,14 @@ export function createOfficerRig(curved = true): OfficerRig {
   function upgradeFromGLB(): void {
     const sculptedHead = cloneCharacterPart('OfficerHead', officerMatBindings, 1.04, curved, addOutline);
     if (sculptedHead) {
-      // Gently tuck rear horseshoe & nape hair closer around the skull so it wraps smoothly in back view
+      // Tuck rear horseshoe & nape hair tightly around the skull so tufts don't stick out
       sculptedHead.traverse((child) => {
         if (child.name.includes('O_HorseshoeHair')) {
-          child.scale.set(0.95, 0.78, 0.74);
-          child.position.z += 0.036;
+          child.scale.set(0.90, 0.70, 0.68);
+          child.position.z += 0.044;
         } else if (child.name.includes('O_NapeHair')) {
-          child.scale.set(0.94, 0.85, 0.66);
-          child.position.z += 0.030;
+          child.scale.set(0.90, 0.80, 0.62);
+          child.position.z += 0.036;
         }
       });
       head.clear();

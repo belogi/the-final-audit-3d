@@ -18,10 +18,10 @@ import {
 const BUILDING_PALETTES = [
   { wall: '#e07840', roof: '#4a4f57', awning: '#efe3c8' }, // warm terracotta orange + cream canvas
   { wall: '#e8b252', roof: '#5b5f66', awning: '#efe3c8' }, // golden ochre + cream canvas
-  { wall: '#c95a42', roof: '#4d525a', awning: '#7f3535' }, // brick red + muted burgundy canvas
+  { wall: '#c95a42', roof: '#4d525a', awning: '#efe3c8' }, // brick red + cream canvas
   { wall: '#f0e0b2', roof: '#545860', awning: '#efe3c8' }, // pale cream + cream canvas
-  { wall: '#d87a6c', roof: '#4f545c', awning: '#3e624c' }, // dusty salmon + muted forest canvas
-  { wall: '#edc464', roof: '#62483f', awning: '#efe3c8' }, // warm yellow + cream canvas
+  { wall: '#d87a6c', roof: '#4f545c', awning: '#efe3c8' }, // dusty salmon + cream canvas
+  { wall: '#edc464', roof: '#62483f', awning: '#7f3535' }, // warm yellow + single red accent canvas
 ];
 
 const WIDTH_PATTERNS = [
@@ -139,10 +139,10 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   }
   // Carefully framed right in the upper-right and upper-left sky wedge next to the spire
   const cloudPositions: [number, number, number, number, number][] = [
-    [6.5, 29.5, -128, 2.35, 1.85],   // prominent puffy cloud right of Storkyrkan spire
-    [-25.0, 27.5, -135, 1.8, 1.5],   // softer cloud left of spire
-    [-4.0, 39.0, -142, 1.55, 1.25],  // high accent cloud
-    [22.0, 34.0, -138, 1.65, 1.35],  // framing cloud upper right
+    [-6.2, 29.5, -128, 2.35, 1.85],  // prominent puffy cloud right of Storkyrkan spire
+    [-37.7, 27.5, -135, 1.8, 1.5],   // softer cloud left of spire
+    [-16.7, 39.0, -142, 1.55, 1.25], // high accent cloud
+    [9.3, 34.0, -138, 1.65, 1.35],   // framing cloud upper right
   ];
   for (const [x, y, z, sx, sy] of cloudPositions) {
     const cl = makeCloud(sx, sy);
@@ -291,44 +291,50 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   const chunks: THREE.Group[] = [];
 
   function addWallLantern(hg: THREE.Group, faceX: number, side: number, y: number, z: number): void {
+    const lg = new THREE.Group();
+    lg.position.set(faceX, y, z);
+    lg.scale.setScalar(1.6);
+
     // Wall rosette plate
     const plate = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.36, 0.14), ironMat);
-    plate.position.set(faceX - side * 0.03, y, z);
-    hg.add(plate);
+    plate.position.set(-side * 0.03, 0, 0);
+    lg.add(plate);
 
     // Top horizontal wrought-iron arm
     const bar = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.06, 0.06), ironMat);
-    bar.position.set(faceX - side * 0.36, y + 0.12, z);
-    hg.add(bar);
+    bar.position.set(-side * 0.36, 0.12, 0);
+    lg.add(bar);
 
     // Ornate curled iron scroll bracket beneath bar
     const scroll = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.025, 6, 12, Math.PI * 1.15), ironMat);
-    scroll.position.set(faceX - side * 0.24, y - 0.12, z);
+    scroll.position.set(-side * 0.24, -0.12, 0);
     scroll.rotation.z = side > 0 ? Math.PI * 0.15 : -Math.PI * 0.15;
     if (side < 0) scroll.scale.x = -1;
-    hg.add(scroll);
+    lg.add(scroll);
 
     // 4-sided dark-framed lantern cage + warm glass + pyramid cap
-    const lx = faceX - side * 0.68;
+    const lx = -side * 0.68;
     const cap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.18, 4), ironMat);
     cap.rotation.y = Math.PI / 4;
-    cap.position.set(lx, y + 0.02, z);
-    hg.add(cap);
+    cap.position.set(lx, 0.02, 0);
+    lg.add(cap);
 
     const finial = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 6), ironMat);
-    finial.position.set(lx, y + 0.13, z);
-    hg.add(finial);
+    finial.position.set(lx, 0.13, 0);
+    lg.add(finial);
 
     const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.095, 0.30, 4), lampGlowMat);
     glass.rotation.y = Math.PI / 4;
-    glass.position.set(lx, y - 0.18, z);
-    hg.add(glass);
+    glass.position.set(lx, -0.18, 0);
+    lg.add(glass);
 
     const bot = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.1, 4), ironMat);
     bot.rotation.x = Math.PI;
     bot.rotation.y = Math.PI / 4;
-    bot.position.set(lx, y - 0.38, z);
-    hg.add(bot);
+    bot.position.set(lx, -0.38, 0);
+    lg.add(bot);
+
+    hg.add(lg);
   }
 
   function addStreetLamppost(cg: THREE.Group, side: number, z: number): void {
@@ -352,11 +358,13 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     cg.add(cap);
   }
 
+  const bushDarkMat = makeToon({ color: 0x357540 });
+
   function buildHouse(side: number, w: number, seed: number): THREE.Group {
     const hg = new THREE.Group();
     const pIdx = Math.abs(seed) % BUILDING_PALETTES.length;
-    // 4 or 5 total floors: ground floor 3.4m + 2.7m per upper floor + cornice margin
-    const upperFloors = Math.abs(seed) % 2 === 0 ? 3 : 4;
+    // 3 or 4 total floors: ground floor 3.4m + 2.7m per upper floor so slate roofs, gables & chimneys show in sky wedge!
+    const upperFloors = Math.abs(seed) % 3 === 0 ? 2 : 3;
     const h = 3.4 + upperFloors * 2.7 + 0.6;
     const depth = 6.2;
 
@@ -524,27 +532,27 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
       hg.add(valance);
     }
 
-    // === SWEDISH FLAG ON DARK WOOD WALL-MOUNTED POLE ===
-    if (Math.abs(seed) % 2 === 1) {
+    // === SWEDISH FLAG ON DARK WOOD WALL-MOUNTED POLE (rarer & smaller) ===
+    if (Math.abs(seed) % 4 === 1) {
       // Dark wrought-iron mount bracket on wall
-      const mount = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.30, 0.16), ironMat);
-      mount.position.set(faceX - side * 0.05, 5.15, 0);
+      const mount = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.24, 0.14), ironMat);
+      mount.position.set(faceX - side * 0.05, 4.95, 0);
       hg.add(mount);
 
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 1.85, 8), poleWoodMat);
-      pole.position.set(faceX - side * 0.72, 5.72, 0);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.034, 1.25, 8), poleWoodMat);
+      pole.position.set(faceX - side * 0.50, 5.34, 0);
       pole.rotation.z = side * 0.88;
       hg.add(pole);
 
-      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), brassMat);
-      finial.position.set(faceX - side * 1.44, 6.32, 0);
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), brassMat);
+      finial.position.set(faceX - side * 0.98, 5.74, 0);
       hg.add(finial);
 
       const flag = new THREE.Mesh(sharedFlagGeo, flagMat);
-      flag.position.set(faceX - side * 1.02, 5.64, 0);
+      flag.position.set(faceX - side * 0.72, 5.26, 0);
       flag.rotation.y = 0;
       flag.rotation.z = side * 0.24;
-      if (side > 0) flag.scale.x = -1;
+      flag.scale.set(side > 0 ? -0.65 : 0.65, 0.65, 0.65);
       flag.userData.phase = seed * 1.3;
       flags.push(flag);
       hg.add(flag);
@@ -555,27 +563,33 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
       addWallLantern(hg, faceX, side, 4.15, -w * 0.02);
     }
 
-    // === SIDEWALK CAFÉ BISTRO SET OR SCULPTED POTTED PLANT ===
-    if (Math.abs(seed) % 3 === 0) {
+    // === SIDEWALK CAFÉ BISTRO SET OR CLUSTERED POTTED PLANT ===
+    const wantCafe = Math.abs(seed) % 3 === 1 || (side < 0 && Math.abs(seed) % 4 === 2);
+    if (!wantCafe && Math.abs(seed) % 3 === 0) {
       const potX = faceX - side * 0.72;
       const potZ = -w * 0.02;
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.20, 0.42, 10), potMat);
-      pot.position.set(potX, 0.32, potZ);
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.18, 0.44, 10), potMat);
+      pot.position.set(potX, 0.34, potZ);
       hg.add(pot);
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.30, 0.10, 10), potMat);
-      rim.position.set(potX, 0.52, potZ);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.29, 0.09, 10), potMat);
+      rim.position.set(potX, 0.54, potZ);
       hg.add(rim);
-      const bushMain = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), bushMat);
-      bushMain.position.set(potX, 0.80, potZ);
-      addSoftOutline(bushMain, 1.045);
-      hg.add(bushMain);
-      const bushTop = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), bushLightMat);
-      bushTop.position.set(potX - side * 0.12, 0.96, potZ + 0.14);
-      hg.add(bushTop);
-      const bushSide = new THREE.Mesh(new THREE.SphereGeometry(0.19, 8, 6), bushMat);
-      bushSide.position.set(potX + side * 0.14, 0.88, potZ - 0.16);
-      hg.add(bushSide);
-    } else if (Math.abs(seed) % 3 === 1) {
+
+      const leafSpecs: [number, number, number, number, THREE.Material][] = [
+        [0, 0.80, 0, 0.25, bushMat],
+        [-side * 0.16, 0.76, 0.14, 0.19, bushLightMat],
+        [side * 0.15, 0.78, -0.13, 0.18, bushDarkMat],
+        [-side * 0.06, 0.96, -0.06, 0.17, bushLightMat],
+        [side * 0.08, 0.92, 0.12, 0.15, bushMat],
+      ];
+      for (const [lx, ly, lz, lr, lm] of leafSpecs) {
+        const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(lr, 0), lm);
+        leaf.position.set(potX + lx, ly, potZ + lz);
+        leaf.rotation.set(lx * 4, lz * 5, lr * 3);
+        addSoftOutline(leaf, 1.045);
+        hg.add(leaf);
+      }
+    } else if (wantCafe) {
       const tableX = faceX - side * 1.15;
       const tableZ = shopZ;
       const table = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.07, 14), woodMat);
@@ -692,13 +706,13 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     scene.add(ch);
   }
 
-  // === GROUNDED NON-BENT STORKYRKAN + TOWN VISTA (aerial perspective haze baked ~34%) ===
+  // === GROUNDED NON-BENT STORKYRKAN + TOWN VISTA (light aerial perspective haze) ===
   const vista = new THREE.Group();
-  const towerBrick = makeToon({ color: hazeMix('#c98666', 0.36), curved: false });
-  const copperGreen = makeToon({ color: hazeMix('#4a9d82', 0.28), curved: false });
-  const copperLight = makeToon({ color: hazeMix('#5eb89b', 0.24), curved: false });
-  const goldCrossMat = makeToon({ color: hazeMix('#e8b842', 0.22), curved: false });
-  const vistaRoofMat = makeToon({ color: hazeMix('#525864', 0.38), curved: false });
+  const towerBrick = makeToon({ color: hazeMix('#c98666', 0.18), curved: false });
+  const copperGreen = makeToon({ color: hazeMix('#4a9d82', 0.16), curved: false });
+  const copperLight = makeToon({ color: hazeMix('#5eb89b', 0.14), curved: false });
+  const goldCrossMat = makeToon({ color: hazeMix('#e8b842', 0.12), curved: false });
+  const vistaRoofMat = makeToon({ color: hazeMix('#525864', 0.22), curved: false });
 
   // Slimmer, authentic Storkyrkan tower (7.4m wide, buried deep below zero)
   const tower = new THREE.Mesh(new THREE.BoxGeometry(7.4, 42, 7.4), towerBrick);
@@ -710,7 +724,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   const clockTex = createStorkyrkanClockTexture();
   const clock = new THREE.Mesh(
     new THREE.CircleGeometry(1.45, 24),
-    makeToon({ map: clockTex, color: hazeMix('#ffffff', 0.18), curved: false })
+    makeToon({ map: clockTex, color: hazeMix('#ffffff', 0.10), curved: false })
   );
   clock.position.set(0, 21.6, 3.8);
   vista.add(clock);
@@ -726,7 +740,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   lanternBase.position.set(0, 32.8, 0);
   vista.add(lanternBase);
 
-  const lanternTrim = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 0.45, 8), makeToon({ color: hazeMix('#f4ece0', 0.32), curved: false }));
+  const lanternTrim = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 0.45, 8), makeToon({ color: hazeMix('#f4ece0', 0.18), curved: false }));
   lanternTrim.position.set(0, 35.1, 0);
   vista.add(lanternTrim);
 
@@ -746,10 +760,10 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   vista.add(crossH);
 
   // Secondary smaller copper spire left of centre (matches concept background!)
-  const secTower = new THREE.Mesh(new THREE.BoxGeometry(4.4, 24, 4.4), makeToon({ color: hazeMix('#d6c6ac', 0.42), curved: false }));
+  const secTower = new THREE.Mesh(new THREE.BoxGeometry(4.4, 24, 4.4), makeToon({ color: hazeMix('#d6c6ac', 0.22), curved: false }));
   secTower.position.set(-14.5, 1.5, 8);
   vista.add(secTower);
-  const secSpire = new THREE.Mesh(new THREE.ConeGeometry(2.2, 10.5, 6), makeToon({ color: hazeMix('#5ea68f', 0.42), curved: false }));
+  const secSpire = new THREE.Mesh(new THREE.ConeGeometry(2.2, 10.5, 6), makeToon({ color: hazeMix('#5ea68f', 0.22), curved: false }));
   secSpire.position.set(-14.5, 18.6, 8);
   vista.add(secSpire);
 
@@ -759,7 +773,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     const vx = -24 + i * 7.8;
     const vh = 20 + (i % 3) * 3.8;
     const vz = 9 + Math.abs(i - 3) * -2.2;
-    const hazeColorHex = hazeMix(vistaColors[i], 0.34);
+    const hazeColorHex = hazeMix(vistaColors[i], 0.18);
     const upperF = Math.max(3, Math.floor((vh - 4.0) / 2.7));
     const vMat = makeToon({
       map: createFacadeTexture(new THREE.Color(hazeColorHex).getStyle(), upperF, 7.6, vh, i),
@@ -778,8 +792,8 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     vista.add(rCap);
   }
 
-  // Anchored neatly at the curve's visual vanishing point
-  vista.position.set(-14.5, -8.5, -130);
+  // Anchored neatly at the curve's visual vanishing point (uCurveX=-0.0019, uCurveY=-0.00012, d=128)
+  vista.position.set(-26.8, -4.3, -130);
   scene.add(vista);
 
   // === RIDDARFJÄRDEN WATER & FERRY (Visible during Rooftop Jetpack flight!) ===

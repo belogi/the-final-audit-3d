@@ -97,6 +97,25 @@ const OBSTACLE_SPECS: Record<ObstacleKind, { halfZ: number; height: number; jump
 export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; halfZ: number; height: number; jumpable: boolean } {
   const glbClone = cloneObstacleModel(kind);
   if (glbClone) {
+    if (kind === 'barrier') {
+      glbClone.scale.set(1.25, 1.2, 1.4);
+    } else if (kind === 'van') {
+      glbClone.traverse((obj) => {
+        if (!(obj instanceof THREE.Mesh)) return;
+        const brighten = (m: THREE.Material): THREE.Material => {
+          if (m instanceof THREE.MeshToonMaterial && m.color.r > 0.55 && m.color.g > 0.4 && m.color.b < 0.35) {
+            const c = m.clone();
+            c.color.multiplyScalar(1.12);
+            c.emissive.setHex(0xfacc15);
+            c.emissiveIntensity = 0.14;
+            return c;
+          }
+          return m;
+        };
+        if (Array.isArray(obj.material)) obj.material = obj.material.map(brighten);
+        else if (obj.material) obj.material = brighten(obj.material);
+      });
+    }
     const spec = OBSTACLE_SPECS[kind];
     return { group: glbClone, ...spec };
   }
@@ -404,6 +423,7 @@ export function createPickupMesh(kind: PickupKind): THREE.Group {
       sparkles.push(sp);
     }
     g.userData.sparkles = sparkles;
+    g.scale.setScalar(1.25);
     return g;
   }
 

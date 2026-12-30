@@ -42,7 +42,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0xcfe3f2, 0.0065);
+scene.fog = new THREE.FogExp2(0xd8e8f4, 0.0032);
 
 const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 320);
 
@@ -63,11 +63,11 @@ const bloomPass = new UnrealBloomPass(
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
-// Subtle storybook colour grade (sRGB space): gentle warm tint, slight desaturation, shadow lift, soft vignette
+// Subtle storybook colour grade (sRGB space): gentle warm tint, slight saturation pop, shadow lift, soft vignette
 const ColorGradeShader = {
   uniforms: {
     tDiffuse: { value: null },
-    uSat: { value: 0.95 },
+    uSat: { value: 1.08 },
     uVignette: { value: 0.12 },
   },
   vertexShader: `
@@ -102,25 +102,27 @@ const colorGradePass = new ShaderPass(ColorGradeShader);
 composer.addPass(colorGradePass);
 
 // Warm golden Stockholm afternoon sun + cool blue sky bounce
-const hemiLight = new THREE.HemisphereLight(0xcbe2fa, 0xaa8b6a, 0.82);
+const hemiLight = new THREE.HemisphereLight(0xbcd6f5, 0xb89672, 0.72);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xffdda6, 1.62);
-sunLight.position.set(19, 23, 13);
+const sunLight = new THREE.DirectionalLight(0xffd9a0, 2.0);
+sunLight.position.set(13, 28, 10);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(1024, 1024);
-sunLight.shadow.camera.near = 2;
-sunLight.shadow.camera.far = 90;
-sunLight.shadow.camera.left = -22;
-sunLight.shadow.camera.right = 22;
-sunLight.shadow.camera.top = 24;
-sunLight.shadow.camera.bottom = -20;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 1;
+sunLight.shadow.camera.far = 120;
+sunLight.shadow.camera.left = -34;
+sunLight.shadow.camera.right = 34;
+sunLight.shadow.camera.top = 34;
+sunLight.shadow.camera.bottom = -34;
 sunLight.shadow.bias = -0.0012;
 sunLight.shadow.normalBias = 0.05;
+sunLight.target.position.set(0, 0, -14);
+scene.add(sunLight.target);
 scene.add(sunLight);
 
 // Soft cool rim fill so character backs stay readable
-const rimLight = new THREE.DirectionalLight(0xd2e9ff, 0.45);
+const rimLight = new THREE.DirectionalLight(0xd2e9ff, 0.25);
 rimLight.position.set(-10, 12, 22);
 scene.add(rimLight);
 
@@ -196,6 +198,9 @@ interface ActiveObstacle {
 interface ActivePickup {
   kind: PickupKind;
   lane: number;
+  xOffset: number;
+  rotZ: number;
+  rotY: number;
   y: number;
   z: number;
   phase: number;
@@ -210,8 +215,8 @@ interface SparkParticle {
 }
 
 interface DustPuff {
-  mesh: THREE.Mesh;
-  mat: THREE.MeshBasicMaterial;
+  mesh: THREE.Sprite;
+  mat: THREE.SpriteMaterial;
   vel: THREE.Vector3;
   life: number;
   maxLife: number;
@@ -227,33 +232,58 @@ const sparkGeo = new THREE.OctahedronGeometry(0.11, 0);
 const sparkYellowMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
 const sparkBlueMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
 const sparkWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-const dustGeo = new THREE.SphereGeometry(0.24, 10, 8);
 let dustSpawnTimer = 0;
 
+function makeDustTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(32, 32, 3, 32, 32, 30);
+  g.addColorStop(0.0, 'rgba(255, 250, 238, 0.92)');
+  g.addColorStop(0.42, 'rgba(244, 234, 212, 0.55)');
+  g.addColorStop(0.75, 'rgba(232, 220, 196, 0.18)');
+  g.addColorStop(1.0, 'rgba(232, 220, 196, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const dustTex = makeDustTexture();
+
 function spawnDustPuff(x: number, y: number, z: number, baseScale = 1.0): void {
-  const mat = new THREE.MeshBasicMaterial({
-    color: 0xf4ead4,
-    transparent: true,
-    opacity: 0.56,
-    depthWrite: false,
-  });
-  const mesh = new THREE.Mesh(dustGeo, mat);
-  mesh.position.set(
-    x + (Math.random() - 0.5) * 0.34,
-    y + 0.14 + Math.random() * 0.10,
-    z + 0.18 + Math.random() * 0.24
-  );
-  mesh.scale.setScalar(baseScale * 0.78);
-  scene.add(mesh);
-  const maxLife = 0.54 + Math.random() * 0.18;
-  dustPuffs.push({
-    mesh,
-    mat,
-    vel: new THREE.Vector3((Math.random() - 0.5) * 1.1, 0.72 + Math.random() * 0.52, 2.5 + Math.random() * 1.4),
-    life: maxLife,
-    maxLife,
-    baseScale,
-  });
+  for (let i = 0; i < 3; i++) {
+    const mat = new THREE.SpriteMaterial({
+      map: dustTex,
+      color: 0xf5ecd8,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.position.set(
+      x + (Math.random() - 0.5) * 0.48,
+      y + 0.16 + Math.random() * 0.18,
+      z + 0.16 + Math.random() * 0.34
+    );
+    const s = baseScale * (0.42 + Math.random() * 0.24);
+    sprite.scale.set(s, s, 1);
+    scene.add(sprite);
+    const maxLife = 0.52 + Math.random() * 0.22;
+    dustPuffs.push({
+      mesh: sprite,
+      mat,
+      vel: new THREE.Vector3(
+        (Math.random() - 0.5) * 1.15,
+        0.55 + Math.random() * 0.55,
+        2.0 + Math.random() * 1.4
+      ),
+      life: maxLife,
+      maxLife,
+      baseScale: s,
+    });
+  }
 }
 
 let screen: ScreenMode = 'title';
@@ -330,11 +360,22 @@ function addObstacle(kind: ObstacleKind, laneIdx: number, zPos: number): void {
   obstacles.push({ kind, lane: laneIdx, z: zPos, halfZ, height, jumpable, mesh: group });
 }
 
-function addPickup(kind: PickupKind, laneIdx: number, yPos: number, zPos: number, phase = 0): void {
+function addPickup(
+  kind: PickupKind,
+  laneIdx: number,
+  yPos: number,
+  zPos: number,
+  phase = 0,
+  xOffset = 0,
+  rotZ = 0,
+  rotY = 0
+): void {
   const mesh = createPickupMesh(kind);
-  mesh.position.set(laneIdx * LANE_WIDTH, yPos, zPos);
+  mesh.position.set(laneIdx * LANE_WIDTH + xOffset, yPos, zPos);
+  mesh.rotation.z = rotZ;
+  mesh.rotation.y = rotY;
   scene.add(mesh);
-  pickups.push({ kind, lane: laneIdx, y: yPos, z: zPos, phase, mesh });
+  pickups.push({ kind, lane: laneIdx, xOffset, rotZ, rotY, y: yPos, z: zPos, phase, mesh });
 }
 
 function spawnOpeningSpectacle(): void {
@@ -357,16 +398,21 @@ function spawnOpeningSpectacle(): void {
 function spawnConceptLayout(): void {
   // Exact travel distance over 75 frames at dt=1/60 starting speed=20 (+0.38/s) ≈ 25.3m
   const lead = 25.3;
-  // ~14 tax documents in the centre lane from z=-5 to -60 (at shot freeze)
+  // Prominent foreground document ~3.8m ahead of runner, clearly right of centre
+  addPickup('doc', 0, 0.85, -3.8 - lead, 0.3, 1.05, -0.26, 0.24);
+  // Curving trail of 14 tilted tax documents receding toward the bend
   for (let i = 0; i < 14; i++) {
     const t = i / 13;
-    const zTarget = -5 - t * 55;
-    const yArc = 1.05 + Math.sin(t * Math.PI) * 0.45;
-    addPickup('doc', 0, yArc, zTarget - lead, i * 0.42);
+    const zTarget = -6.2 - t * 48;
+    const curveX = Math.sin(t * Math.PI * 1.15) * 0.72 + 0.18 - t * 0.45;
+    const yArc = 0.96 + Math.sin(t * Math.PI) * 0.38;
+    const rZ = (Math.random() - 0.5) * 0.70;
+    const rY = (Math.random() - 0.5) * 1.0;
+    addPickup('doc', 0, yArc, zTarget - lead, i * 0.42, curveX, rZ, rY);
   }
-  // Barrier in right lane at z≈-14, yellow retro van in right lane at z≈-40
-  addObstacle('barrier', 1, -14 - lead);
-  addObstacle('van', 1, -40 - lead);
+  // Chunkier barrier closer in right lane (z≈-8) and brighter yellow van separated cleanly (z≈-24)
+  addObstacle('barrier', 1, -8 - lead);
+  addObstacle('van', 1, -24 - lead);
 }
 
 function spawnWave(): void {
@@ -449,9 +495,9 @@ function resetRun(): void {
   invulnTimer = 0;
   shakeTimer = 0;
   hitstopTimer = 0;
-  runner.root.scale.setScalar(1);
+  runner.root.scale.setScalar(1.12);
   officer.root.scale.setScalar(1);
-  officerOffsetZ = 2.0;
+  officerOffsetZ = 2.35;
   waveTimer = 2.4;
   pickupTimer = 1.6;
   if (SHOT === 'gameplay') spawnConceptLayout();
@@ -554,24 +600,25 @@ function update(dt: number): void {
     }
 
     // Large foreground Runner in concept hero lunge pose flanking the green PLAY button cleanly!
-    runner.root.position.set(-1.62, 0, 2.75);
-    runner.root.rotation.y = 0.24;
-    runner.root.scale.setScalar(1.16);
+    runner.root.position.set(-1.75, 0, 2.9);
+    runner.root.rotation.y = 0.22;
+    runner.root.scale.setScalar(1.3);
     runner.hoverboard.visible = false;
     runner.jetpack.visible = false;
     runner.magnetAura.visible = false;
     runner.animate(time, 'heroLunge', 1);
 
-    officer.root.position.set(1.95, 0, -0.55);
-    officer.root.rotation.y = -0.22;
-    officer.root.scale.setScalar(1.06);
+    officer.root.position.set(1.55, 0, -0.3);
+    officer.root.rotation.y = -0.14;
+    officer.root.scale.setScalar(1.1);
     officer.animate(time, 'shake');
 
     runnerContactAO.visible = true;
-    runnerContactAO.position.set(-1.62, 0.018, 2.75);
-    runnerContactAO.scale.setScalar(1.16);
+    runnerContactAO.position.set(-1.75, 0.018, 2.9);
+    runnerContactAO.scale.setScalar(1.3);
     officerContactAO.visible = true;
-    officerContactAO.position.set(1.95, 0.018, -0.55);
+    officerContactAO.position.set(1.55, 0.018, -0.3);
+    officerContactAO.scale.setScalar(1.1);
 
     camera.position.set(0, 1.92, 7.2);
     camera.lookAt(0, 1.58, -18);
@@ -600,6 +647,7 @@ function update(dt: number): void {
     runnerContactAO.scale.setScalar(1.0);
     officerContactAO.visible = true;
     officerContactAO.position.set(-2.4, 0.018, -6.5);
+    officerContactAO.scale.setScalar(1.0);
 
     if (wide) {
       camera.position.set(0.95, 1.62, 4.35);
@@ -729,11 +777,12 @@ function update(dt: number): void {
       p.mesh.position.x += (playerX - p.mesh.position.x) * Math.min(1, dt * 11);
       p.mesh.position.y += (playerY + 1.05 - p.mesh.position.y) * Math.min(1, dt * 11);
     } else {
-      p.mesh.position.x = p.lane * LANE_WIDTH;
+      p.mesh.position.x = p.lane * LANE_WIDTH + p.xOffset;
       p.mesh.position.y = p.y + Math.sin(time * 4.2 + p.phase) * 0.18;
     }
     p.mesh.position.z = p.z;
-    p.mesh.rotation.y = Math.sin(time * 3.4 + p.phase) * 0.35 + (p.kind === 'doc' ? 0 : time * 1.8);
+    p.mesh.rotation.z = p.rotZ + (p.kind === 'doc' ? Math.sin(time * 2.6 + p.phase) * 0.08 : 0);
+    p.mesh.rotation.y = p.rotY + Math.sin(time * 3.4 + p.phase) * 0.28 + (p.kind === 'doc' ? 0 : time * 1.8);
     const sparkles = p.mesh.userData.sparkles as THREE.Mesh[] | undefined;
     if (sparkles) {
       for (let si = 0; si < sparkles.length; si++) {
@@ -790,6 +839,7 @@ function update(dt: number): void {
   // Update Runner position, facing (-Z!), and animation
   runner.root.position.set(playerX, playerY, PLAYER_Z);
   runner.root.rotation.y = Math.PI; // Facing AWAY down the Gamla Stan street (-Z)!
+  runner.root.scale.setScalar(1.12);
   runner.hoverboard.visible = boardTimer > 0 && jetpackTimer <= 0;
   runner.jetpack.visible = jetpackTimer > 0;
   runner.magnetAura.visible = magnetTimer > 0;
@@ -799,7 +849,7 @@ function update(dt: number): void {
   runner.animate(time, rMode, speed / 20);
 
   // Update Skatteverket Officer chasing cleanly in lower-left foreground!
-  const officerTargetX = playerX * 0.8 - 1.4;
+  const officerTargetX = playerX * 0.8 - 1.1;
   officer.root.position.x += (officerTargetX - officer.root.position.x) * Math.min(1, dt * 8);
   officer.root.position.y = jetpackTimer > 0 ? -3 : 0;
   officer.root.position.z = officerOffsetZ;
@@ -809,18 +859,19 @@ function update(dt: number): void {
   // Ground contact-AO shadow discs
   runnerContactAO.visible = jetpackTimer <= 0;
   runnerContactAO.position.set(playerX, 0.018, PLAYER_Z);
-  runnerContactAO.scale.setScalar(Math.max(0.38, 1.0 - playerY * 0.22));
+  runnerContactAO.scale.setScalar(1.12 * Math.max(0.38, 1.0 - playerY * 0.22));
   officerContactAO.visible = jetpackTimer <= 0;
   officerContactAO.position.set(officer.root.position.x, 0.018, officerOffsetZ);
+  officerContactAO.scale.setScalar(1.0);
 
-  // Fluffy warm footstep dust puffs kicking up behind Officer & Runner heels (like concept art!)
+  // Fluffy warm footstep dust sprite puffs kicking up behind Officer & Runner heels (like concept art!)
   if (jetpackTimer <= 0) {
     dustSpawnTimer -= dt;
     if (dustSpawnTimer <= 0) {
       dustSpawnTimer = 0.075;
-      spawnDustPuff(officer.root.position.x + 0.16, 0, officerOffsetZ + 0.15, 1.38);
+      spawnDustPuff(officer.root.position.x + 0.14, 0, officerOffsetZ + 0.15, 1.55);
       if (playerY < 0.08 && boardTimer <= 0) {
-        spawnDustPuff(playerX, 0, PLAYER_Z + 0.12, 0.98);
+        spawnDustPuff(playerX, 0, PLAYER_Z + 0.12, 1.15);
       }
     }
   }
@@ -829,8 +880,9 @@ function update(dt: number): void {
     dp.life -= dt;
     dp.mesh.position.addScaledVector(dp.vel, dt);
     const prog = 1 - Math.max(0, dp.life / dp.maxLife);
-    dp.mesh.scale.setScalar(dp.baseScale * (0.55 + prog * 1.05));
-    dp.mat.opacity = 0.62 * (1 - prog) * (1 - prog);
+    const sz = dp.baseScale * (0.75 + prog * 1.45);
+    dp.mesh.scale.set(sz, sz, 1);
+    dp.mat.opacity = 0.48 * (1 - prog) * (1 - prog);
     if (dp.life <= 0) {
       scene.remove(dp.mesh);
       dp.mat.dispose();
@@ -845,8 +897,8 @@ function update(dt: number): void {
     camera.position.set(playerX * 0.35 + sx, playerY + 3.1 + sy, 9.6);
     camera.lookAt(playerX * 0.2 + 5.5, playerY - 0.4, -22); // tilts subtly toward Riddarfjärden water!
   } else {
-    camera.position.set(playerX * 0.4 + sx, 2.9 + playerY * 0.3 + sy, 7.0);
-    camera.lookAt(playerX * 0.3, 1.3 + playerY * 0.2, -14);
+    camera.position.set(playerX * 0.4 + sx, 2.55 + playerY * 0.3 + sy, 6.2);
+    camera.lookAt(playerX * 0.3 - 0.35, 1.45 + playerY * 0.2, -14);
   }
 
   updateHud();
@@ -869,12 +921,15 @@ function loop(ts: number): void {
       }
     }
     if (!shotDone) {
-      update(1 / 60);
-      shotFrame++;
-      if (shotFrame >= SHOT_TARGET_FRAMES) {
-        shotDone = true;
-        document.body.dataset.shotReady = '1';
+      while (shotFrame < SHOT_TARGET_FRAMES) {
+        update(1 / 60);
+        shotFrame++;
       }
+      shotDone = true;
+      composer.render();
+      document.body.dataset.shotReady = '1';
+      requestAnimationFrame(loop);
+      return;
     }
     composer.render();
     requestAnimationFrame(loop);
