@@ -1,0 +1,20 @@
+{
+  "name": "the-final-audit-3d",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Final Audit 3D — Stylized Gamla Stan endless runner built with Three.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.181.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.181.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.6"
+  }
+}
