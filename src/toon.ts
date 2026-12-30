@@ -514,12 +514,18 @@ export function createFacadeTexture(
 }
 
 
-export function createAwningTexture(baseColor: string): THREE.CanvasTexture {
+export function createAwningTexture(baseColor: string, stripeColor?: string): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(256, 128);
   ctx.clearRect(0, 0, 256, 128);
-  // Warm solid canvas fabric body (matches cream/burgundy/forest concept awnings)
+  // Solid or alternating striped canvas fabric body
   ctx.fillStyle = baseColor;
   ctx.fillRect(0, 0, 256, 98);
+  if (stripeColor) {
+    ctx.fillStyle = stripeColor;
+    for (let x = 0; x < 256; x += 64) {
+      ctx.fillRect(x, 0, 32, 98);
+    }
+  }
 
   // Subtle woven panel seam lines
   ctx.fillStyle = 'rgba(55, 38, 22, 0.08)';
@@ -537,8 +543,8 @@ export function createAwningTexture(baseColor: string): THREE.CanvasTexture {
   // Scalloped hanging valance along bottom edge (alpha-tested in world.ts)
   const scallops = 8;
   const sw = 256 / scallops;
-  ctx.fillStyle = baseColor;
   for (let i = 0; i < scallops; i++) {
+    ctx.fillStyle = stripeColor && i % 2 === 0 ? stripeColor : baseColor;
     ctx.beginPath();
     ctx.arc(i * sw + sw * 0.5, 98, sw * 0.5, 0, Math.PI, false);
     ctx.fill();
@@ -551,6 +557,24 @@ export function createAwningTexture(baseColor: string): THREE.CanvasTexture {
     ctx.stroke();
   }
 
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createAwningTopTexture(baseColor: string, stripeColor: string): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(256, 128);
+  ctx.fillStyle = baseColor;
+  ctx.fillRect(0, 0, 256, 128);
+  ctx.fillStyle = stripeColor;
+  for (let x = 0; x < 256; x += 64) {
+    ctx.fillRect(x, 0, 32, 128);
+  }
+  const g = ctx.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0, 'rgba(255, 250, 235, 0.12)');
+  g.addColorStop(1, 'rgba(40, 28, 16, 0.14)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 128);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;

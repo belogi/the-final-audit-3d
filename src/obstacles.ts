@@ -43,6 +43,7 @@ function getDocGlowMat(): THREE.MeshBasicMaterial {
   const mat = new THREE.MeshBasicMaterial({
     map: tex,
     transparent: true,
+    opacity: 0.55,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
@@ -78,6 +79,7 @@ function getDocSparkleMat(): THREE.MeshBasicMaterial {
   const mat = new THREE.MeshBasicMaterial({
     map: tex,
     transparent: true,
+    opacity: 0.62,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
@@ -94,11 +96,56 @@ const OBSTACLE_SPECS: Record<ObstacleKind, { halfZ: number; height: number; jump
   bike: { halfZ: 0.95, height: 1.18, jumpable: true },
 };
 
+function getObstacleAOMat(): THREE.MeshBasicMaterial {
+  if (obstacleAOMatCache) return obstacleAOMatCache;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const grad = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(20, 14, 10, 0.55)');
+  grad.addColorStop(0.6, 'rgba(20, 14, 10, 0.25)');
+  grad.addColorStop(1, 'rgba(20, 14, 10, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    opacity: 0.38,
+    depthWrite: false,
+  });
+  applyWorldCurve(mat, 'curvedObsAO');
+  obstacleAOMatCache = mat;
+  return mat;
+}
+let obstacleAOMatCache: THREE.MeshBasicMaterial | null = null;
+
 export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; halfZ: number; height: number; jumpable: boolean } {
   const glbClone = cloneObstacleModel(kind);
   if (glbClone) {
     if (kind === 'barrier') {
       glbClone.scale.set(1.25, 1.2, 1.4);
+      const wrap = new THREE.Group();
+      wrap.add(glbClone);
+      const capMat = makeToon({ color: 0x2a2f36 });
+      const boltMat = makeToon({ color: 0x94a3b8 });
+      for (const sx of [-1.02, 1.02]) {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.78, 0.26), capMat);
+        cap.position.set(sx, 0.78, 0);
+        wrap.add(cap);
+        for (const by of [0.62, 0.94]) {
+          const bolt = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), boltMat);
+          bolt.position.set(sx, by, 0.14);
+          wrap.add(bolt);
+        }
+      }
+      const ao = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.4), getObstacleAOMat());
+      ao.rotation.x = -Math.PI / 2;
+      ao.position.y = 0.02;
+      wrap.add(ao);
+      return { group: wrap, ...OBSTACLE_SPECS[kind] };
     } else if (kind === 'van') {
       glbClone.traverse((obj) => {
         if (!(obj instanceof THREE.Mesh)) return;
@@ -115,6 +162,13 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
         if (Array.isArray(obj.material)) obj.material = obj.material.map(brighten);
         else if (obj.material) obj.material = brighten(obj.material);
       });
+      const wrap = new THREE.Group();
+      wrap.add(glbClone);
+      const ao = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.2), getObstacleAOMat());
+      ao.rotation.x = -Math.PI / 2;
+      ao.position.y = 0.02;
+      wrap.add(ao);
+      return { group: wrap, ...OBSTACLE_SPECS[kind] };
     }
     const spec = OBSTACLE_SPECS[kind];
     return { group: glbClone, ...spec };
@@ -396,34 +450,41 @@ export function createPickupMesh(kind: PickupKind): THREE.Group {
       emissiveIntensity: 0.08,
       side: THREE.DoubleSide,
     });
-    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.84), mat);
+    const sheetGeo = new THREE.PlaneGeometry(0.66, 0.84, 6, 1);
+    const sPos = sheetGeo.attributes.position;
+    for (let i = 0; i < sPos.count; i++) {
+      const u = (sPos.getX(i) + 0.33) / 0.66;
+      sPos.setZ(i, Math.sin(u * Math.PI) * 0.055);
+    }
+    sheetGeo.computeVertexNormals();
+    const sheet = new THREE.Mesh(sheetGeo, mat);
     sheet.rotation.z = -0.08;
     sheet.castShadow = false;
     g.add(sheet);
 
-    // Subtle world-curved golden glow behind sheet
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.22, 1.22), getDocGlowMat());
-    glow.position.z = -0.025;
+    // Subtle softer golden glow behind sheet
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.92), getDocGlowMat());
+    glow.position.z = -0.03;
     g.add(glow);
 
-    // 4 delicate twinkling 4-point gold star sparkles around the document
-    const sparkleGeo = new THREE.PlaneGeometry(0.16, 0.16);
+    // 4 smaller softer twinkling 4-point gold star sparkles around the document
+    const sparkleGeo = new THREE.PlaneGeometry(0.095, 0.095);
     const sparkleMat = getDocSparkleMat();
     const sparkleOffsets: [number, number][] = [
-      [-0.40, 0.36],
-      [0.42, 0.34],
-      [-0.36, -0.38],
-      [0.36, -0.38],
+      [-0.36, 0.34],
+      [0.38, 0.32],
+      [-0.32, -0.34],
+      [0.34, -0.34],
     ];
     const sparkles: THREE.Mesh[] = [];
     for (const [sx, sy] of sparkleOffsets) {
       const sp = new THREE.Mesh(sparkleGeo, sparkleMat);
-      sp.position.set(sx, sy, 0.03);
+      sp.position.set(sx, sy, 0.04);
       g.add(sp);
       sparkles.push(sp);
     }
     g.userData.sparkles = sparkles;
-    g.scale.setScalar(1.25);
+    g.scale.setScalar(1.05);
     return g;
   }
 

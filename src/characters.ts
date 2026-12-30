@@ -571,8 +571,8 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
   briefcase.rotation.y = Math.PI / 2;
   leftArm.forearm.add(briefcase);
 
-  // === LEGS (Rounded Capsule thigh + bent shin + chunky sneaker) ===
-  function makeLeg(side: number): { pivot: THREE.Group; shin: THREE.Group; upperMesh: THREE.Mesh; shinMesh: THREE.Mesh; shoeSlot: THREE.Group } {
+  // === LEGS (Rounded Capsule thigh + knee joint + bent shin + sneaker) ===
+  function makeLeg(side: number): { pivot: THREE.Group; shin: THREE.Group; upperMesh: THREE.Mesh; shinMesh: THREE.Mesh; kneeMesh: THREE.Mesh; shoeSlot: THREE.Group } {
     const pivot = new THREE.Group();
     pivot.position.set(side * 0.115, 0.72, 0);
     body.add(pivot);
@@ -587,6 +587,9 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     shin.position.y = -0.36;
     pivot.add(shin);
 
+    const kneeMesh = new THREE.Mesh(new THREE.SphereGeometry(0.074, 10, 8), outfitMat);
+    shin.add(kneeMesh);
+
     const shinMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.22, 6, 12), outfitMat);
     shinMesh.position.y = -0.16;
     shinMesh.castShadow = true;
@@ -600,7 +603,7 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     const shoe = makeSneaker(0x27272a, curved);
     shoeSlot.add(shoe);
 
-    return { pivot, shin, upperMesh, shinMesh, shoeSlot };
+    return { pivot, shin, upperMesh, shinMesh, kneeMesh, shoeSlot };
   }
 
   const leftLeg = makeLeg(-1);
@@ -832,6 +835,8 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     rightLeg.upperMesh.material = isDress ? skinMat : outfitMat;
     leftLeg.shinMesh.material = isDress ? skinMat : outfitMat;
     rightLeg.shinMesh.material = isDress ? skinMat : outfitMat;
+    leftLeg.kneeMesh.material = isDress ? skinMat : outfitMat;
+    rightLeg.kneeMesh.material = isDress ? skinMat : outfitMat;
 
     // Subtle shoulder / hip proportion shift by gender
     if (cfg.gender === 'female') {
@@ -926,12 +931,12 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
       // Dynamic concept-art Title Screen lunge: deep bent knees, forward lean, hand adjusting tie knot, briefcase swung out!
       const bob = Math.sin(t * 2.4) * 0.02;
       body.position.y = -0.11 + bob;
-      body.rotation.set(0.14, 0.16, -0.04);
+      body.rotation.set(0.20, 0.16, -0.04);
       head.rotation.set(-0.08, -0.12 + Math.sin(t * 1.4) * 0.04, 0.03);
 
-      // Character's LEFT arm (+X, viewer's RIGHT): lower elbow angled cleanly so fingers meet tie knot
-      rightArm.pivot.rotation.set(-0.74, 0.12, 0.18);
-      rightArm.forearm.rotation.set(-1.52, 0.14, -0.78);
+      // Character's LEFT arm (+X, viewer's RIGHT): bent across chest right onto crimson tie knot
+      rightArm.pivot.rotation.set(-0.92, 0.0, -0.14);
+      rightArm.forearm.rotation.set(-1.55, 0.0, -0.95);
 
       // Character's RIGHT arm (-X, viewer's LEFT): swung back-out holding leather briefcase dynamically
       leftArm.pivot.rotation.set(0.26, 0.0, -0.52);
@@ -996,26 +1001,27 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
       rightArm.pivot.rotation.z = 0.28;
       rightArm.forearm.rotation.x = -1.22;
 
-      // Stream 3-segment red tie ribbon back over the right shoulder with lagging cloth wave!
+      // Stream 3-segment red tie ribbon boldly out & back over right shoulder (-X, screen-right!)
       tieTail.visible = currentCfg.outfitType !== 'dress';
-      tieTail.position.set(-0.08, 0.55, -0.02);
+      tieTail.scale.set(1.15, 1.0, 1.32);
+      tieTail.position.set(-0.14, 0.54, -0.10);
       tieTail.rotation.set(
-        0.34 + Math.sin(ph * 1.5) * 0.12,
-        0.52 + Math.sin(ph * 1.2) * 0.14,
-        -0.14 + Math.cos(ph) * 0.08
+        0.18 + Math.sin(ph * 1.5) * 0.08,
+        0.68 + Math.sin(ph * 1.2) * 0.10,
+        -0.18 + Math.cos(ph) * 0.06
       );
       if (tieSeg2Ref) {
         tieSeg2Ref.rotation.set(
-          Math.sin(ph * 1.5 - 0.9) * 0.22,
-          Math.sin(ph * 1.2 - 0.8) * 0.24,
-          Math.cos(ph - 0.7) * 0.10
+          Math.sin(ph * 1.5 - 0.9) * 0.11,
+          Math.sin(ph * 1.2 - 0.8) * 0.12,
+          Math.cos(ph - 0.7) * 0.06
         );
       }
       if (tieSeg3Ref) {
         tieSeg3Ref.rotation.set(
-          Math.sin(ph * 1.5 - 1.8) * 0.28,
-          Math.sin(ph * 1.2 - 1.6) * 0.28,
-          Math.cos(ph - 1.4) * 0.12
+          Math.sin(ph * 1.5 - 1.8) * 0.12,
+          Math.sin(ph * 1.2 - 1.6) * 0.12,
+          Math.cos(ph - 1.4) * 0.08
         );
       }
     } else if (mode === 'jump') {
@@ -1306,8 +1312,9 @@ export function createOfficerRig(curved = true): OfficerRig {
   const papers = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.26, 0.40), whiteMat);
   papers.position.set(-0.01, 0.04, -0.04);
   folder.add(papers);
-  folder.position.set(0.08, -0.18, 0.06);
-  folder.rotation.z = -0.20;
+  folder.scale.setScalar(1.28);
+  folder.position.set(0.14, -0.10, -0.05);
+  folder.rotation.set(0.45, 0.20, -0.22);
   rightArm.forearm.add(folder);
 
   // Dark Clipboard with crisp red AUDIT stamp (smaller 0.8x & angled naturally!)
@@ -1345,7 +1352,7 @@ export function createOfficerRig(curved = true): OfficerRig {
   clipboard.rotation.set(0.32, -0.30, -0.14);
   leftArm.forearm.add(clipboard);
 
-  // === LEGS (Full dark gray trousers + shoes!) ===
+  // === LEGS (Full dark gray trousers + knee sphere + shoes!) ===
   function makeOfficerLeg(side: number): { pivot: THREE.Group; shin: THREE.Group } {
     const pivot = new THREE.Group();
     pivot.position.set(side * 0.135, 0.72, 0);
@@ -1360,6 +1367,9 @@ export function createOfficerRig(curved = true): OfficerRig {
     const shin = new THREE.Group();
     shin.position.y = -0.35;
     pivot.add(shin);
+
+    const knee = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), slacksMat);
+    shin.add(knee);
 
     const lower = new THREE.Mesh(new THREE.CapsuleGeometry(0.078, 0.21, 6, 12), slacksMat);
     lower.position.y = -0.16;
@@ -1448,14 +1458,14 @@ export function createOfficerRig(curved = true): OfficerRig {
   function upgradeFromGLB(): void {
     const sculptedHead = cloneCharacterPart('OfficerHead', officerMatBindings, 1.04, curved, addOutline);
     if (sculptedHead) {
-      // Tuck rear horseshoe & nape hair tightly, shrink protruding glasses (0.76x) & ears (0.8x)
+      // Clear rear horseshoe & nape hair ring; shrink protruding glasses (0.76x) & ears (0.8x)
       sculptedHead.traverse((child) => {
         if (child.name.includes('O_HorseshoeHair')) {
-          child.scale.set(0.86, 0.62, 0.62);
-          child.position.z += 0.05;
+          child.scale.set(0.92, 0.80, 0.80);
+          child.position.z += 0.025;
         } else if (child.name.includes('O_NapeHair')) {
-          child.scale.set(0.86, 0.72, 0.58);
-          child.position.z += 0.04;
+          child.scale.set(0.92, 0.85, 0.75);
+          child.position.z += 0.02;
         } else if (child.name.startsWith('O_Gl')) {
           child.scale.multiplyScalar(0.76);
           child.position.x *= 0.88;

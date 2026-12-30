@@ -5,6 +5,7 @@ import {
   addSoftOutline,
   applyWorldCurve,
   createAwningTexture,
+  createAwningTopTexture,
   createCobbleTexture,
   createFacadeTexture,
   createPaverTexture,
@@ -15,10 +16,10 @@ import {
 } from './toon';
 
 // Sampled Gamla Stan palette mixing warm ochre, orange, brick red, pale cream, salmon, & yellow
-const BUILDING_PALETTES = [
-  { wall: '#e07840', roof: '#4a4f57', awning: '#efe3c8' }, // warm terracotta orange + cream canvas
+const BUILDING_PALETTES: { wall: string; roof: string; awning: string; stripe?: string }[] = [
+  { wall: '#e07840', roof: '#4a4f57', awning: '#efe3c8', stripe: '#b5523b' }, // terracotta + striped cream/terracotta awning
   { wall: '#e8b252', roof: '#5b5f66', awning: '#efe3c8' }, // golden ochre + cream canvas
-  { wall: '#c95a42', roof: '#4d525a', awning: '#efe3c8' }, // brick red + cream canvas
+  { wall: '#c95a42', roof: '#4d525a', awning: '#efe3c8', stripe: '#b5523b' }, // brick red + striped cream/terracotta awning
   { wall: '#f0e0b2', roof: '#545860', awning: '#efe3c8' }, // pale cream + cream canvas
   { wall: '#d87a6c', roof: '#4f545c', awning: '#efe3c8' }, // dusty salmon + cream canvas
   { wall: '#edc464', roof: '#62483f', awning: '#7f3535' }, // warm yellow + single red accent canvas
@@ -204,10 +205,14 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
 
   const stuccoMats = BUILDING_PALETTES.map((p) => makeToon({ map: createStuccoTexture(p.wall), color: 0xffffff }));
   const roofMats = BUILDING_PALETTES.map((p) => makeToon({ color: p.roof }));
-  const awningTopMats = BUILDING_PALETTES.map((p) => makeToon({ color: p.awning, side: THREE.DoubleSide }));
+  const awningTopMats = BUILDING_PALETTES.map((p) =>
+    p.stripe
+      ? makeToon({ map: createAwningTopTexture(p.awning, p.stripe), color: 0xffffff, side: THREE.DoubleSide })
+      : makeToon({ color: p.awning, side: THREE.DoubleSide })
+  );
   const awningValanceMats = BUILDING_PALETTES.map((p) =>
     makeToon({
-      map: createAwningTexture(p.awning),
+      map: createAwningTexture(p.awning, p.stripe),
       color: 0xffffff,
       side: THREE.DoubleSide,
     })
@@ -410,9 +415,9 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     addSoftOutline(ridge, 1.009);
     hg.add(ridge);
 
-    // Varied street-facing gables: ~40% stepped, ~30% curved Dutch, ~30% clean ridge eave
+    // Varied street-facing gables: ~30% stepped (with finial), ~50% ornate curved Dutch, ~20% clean ridge eave
     const gableKind = Math.abs(seed * 7) % 10;
-    if (gableKind < 4) {
+    if (gableKind < 3) {
       const steps = 4;
       for (let st = 0; st < steps; st++) {
         const sw = w * (0.94 - st * 0.21);
@@ -421,11 +426,14 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
         addSoftOutline(stepMesh, 1.018);
         hg.add(stepMesh);
 
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.13, sw + 0.14), trimMat);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.09, sw + 0.08), trimMat);
         cap.position.set(faceX + side * 0.16, h + 0.70 + st * 0.64, 0);
         hg.add(cap);
       }
-    } else if (gableKind < 7) {
+      const finial = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 8), trimMat);
+      finial.position.set(faceX + side * 0.16, h + 0.70 + 3 * 0.64 + 0.25, 0);
+      hg.add(finial);
+    } else if (gableKind < 8) {
       const dutch = new THREE.Mesh(getDutchGableGeo(w), stuccoMats[pIdx]);
       dutch.position.set(faceX + side * 0.18, h, 0);
       addSoftOutline(dutch, 1.014);
@@ -538,7 +546,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     sSill.position.set(faceX - side * 0.11, 0.66, shopZ);
     hg.add(sSill);
 
-    // === CREAM / MUTED CANVAS AWNING WITH SCALLOPED VALANCE ===
+    // === CREAM / STRIPED CANVAS AWNING WITH SCALLOPED VALANCE ===
     if (Math.abs(seed) % 2 === 0) {
       const awW = shopW + 0.55;
       const awTop = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.07, awW), awningTopMats[pIdx]);
@@ -552,26 +560,26 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
       hg.add(valance);
     }
 
-    // === SWEDISH FLAG ON DARK WOOD WALL-MOUNTED POLE (rarer & smaller) ===
+    // === SWEDISH FLAG PROJECTED OUT FROM WALL (clear of window panes!) ===
     if (Math.abs(seed) % 4 === 1) {
       // Dark wrought-iron mount bracket on wall
       const mount = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.24, 0.14), ironMat);
       mount.position.set(faceX - side * 0.05, 4.95, 0);
       hg.add(mount);
 
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.034, 1.25, 8), poleWoodMat);
-      pole.position.set(faceX - side * 0.50, 5.34, 0);
-      pole.rotation.z = side * 0.88;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.034, 1.55, 8), poleWoodMat);
+      pole.position.set(faceX - side * 0.65, 5.42, 0);
+      pole.rotation.z = side * 0.92;
       hg.add(pole);
 
       const finial = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), brassMat);
-      finial.position.set(faceX - side * 0.98, 5.74, 0);
+      finial.position.set(faceX - side * 1.25, 5.90, 0);
       hg.add(finial);
 
       const flag = new THREE.Mesh(sharedFlagGeo, flagMat);
-      flag.position.set(faceX - side * 0.72, 5.26, 0);
-      flag.rotation.y = 0;
-      flag.rotation.z = side * 0.24;
+      flag.position.set(faceX - side * 1.05, 5.40, 0);
+      flag.rotation.y = side * 0.35;
+      flag.rotation.z = side * 0.22;
       flag.scale.set(side > 0 ? -0.65 : 0.65, 0.65, 0.65);
       flag.userData.phase = seed * 1.3;
       flags.push(flag);
@@ -693,10 +701,10 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
       cg.add(curbAO);
     }
 
-    // White dashed lane dividers (3 per chunk)
+    // White dashed lane dividers (3 per chunk, refined 60% width)
     for (const lx of [-LANE_WIDTH * 0.5, LANE_WIDTH * 0.5]) {
       for (const lz of [-6, 0, 6]) {
-        const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 2.35), laneLineMat);
+        const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.108, 2.35), laneLineMat);
         dash.rotation.x = -Math.PI / 2;
         dash.position.set(lx, 0.016, lz);
         cg.add(dash);
