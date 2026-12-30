@@ -220,8 +220,8 @@ export function createPaverTexture(): THREE.CanvasTexture {
       ctx.fillRect(k * cw + 4, r * ch + 4, cw - 8, 8);
     }
   }
-  ctx.strokeStyle = '#b5a68f';
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#a8987f';
+  ctx.lineWidth = 4;
   for (let i = 0; i <= cols; i++) {
     ctx.beginPath();
     ctx.moveTo(i * cw, 0);
@@ -238,7 +238,7 @@ export function createPaverTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1.5, 4.5);
+  tex.repeat.set(3, 9);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;

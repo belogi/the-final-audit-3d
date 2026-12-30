@@ -42,7 +42,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0xd8e8f4, 0.0032);
+scene.fog = new THREE.FogExp2(0xd8e8f4, 0.0042);
 
 const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 320);
 
@@ -256,9 +256,9 @@ function spawnDustPuff(x: number, y: number, z: number, baseScale = 1.0): void {
   for (let i = 0; i < 3; i++) {
     const mat = new THREE.SpriteMaterial({
       map: dustTex,
-      color: 0xf5ecd8,
+      color: 0xe9dcc2,
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.30,
       depthWrite: false,
     });
     const sprite = new THREE.Sprite(mat);
@@ -398,21 +398,21 @@ function spawnOpeningSpectacle(): void {
 function spawnConceptLayout(): void {
   // Exact travel distance over 75 frames at dt=1/60 starting speed=20 (+0.38/s) ≈ 25.3m
   const lead = 25.3;
-  // Prominent foreground document ~3.8m ahead of runner, clearly right of centre
-  addPickup('doc', 0, 0.85, -3.8 - lead, 0.3, 1.05, -0.26, 0.24);
-  // Curving trail of 14 tilted tax documents receding toward the bend
+  // Prominent foreground document floating low over cobbles right of runner
+  addPickup('doc', 0, 0.52, -2.0 - lead, 0.3, 1.45, -0.26, 0.24);
+  // Unbroken curving S-ribbon of 14 tilted tax documents visible clear of runner & barrier
   for (let i = 0; i < 14; i++) {
     const t = i / 13;
-    const zTarget = -6.2 - t * 48;
-    const curveX = Math.sin(t * Math.PI * 1.15) * 0.72 + 0.18 - t * 0.45;
-    const yArc = 0.96 + Math.sin(t * Math.PI) * 0.38;
+    const zTarget = -3.8 - t * 32.0;
+    const curveX = 1.20 + Math.sin(t * Math.PI * 0.9) * 0.15 - t * 0.72;
+    const yArc = 0.52 + Math.sin(t * Math.PI) * 0.24;
     const rZ = (Math.random() - 0.5) * 0.70;
     const rY = (Math.random() - 0.5) * 1.0;
     addPickup('doc', 0, yArc, zTarget - lead, i * 0.42, curveX, rZ, rY);
   }
-  // Chunkier barrier closer in right lane (z≈-8) and brighter yellow van separated cleanly (z≈-24)
-  addObstacle('barrier', 1, -8 - lead);
-  addObstacle('van', 1, -24 - lead);
+  // Barrier pushed back to z=-12 so doc ribbon reads cleanly in open foreground/midground
+  addObstacle('barrier', 1, -12 - lead);
+  addObstacle('van', 1, -22 - lead);
 }
 
 function spawnWave(): void {
@@ -600,9 +600,9 @@ function update(dt: number): void {
     }
 
     // Large foreground Runner in concept hero lunge pose flanking the green PLAY button cleanly!
-    runner.root.position.set(-1.75, 0, 2.9);
+    runner.root.position.set(-1.95, 0, 2.75);
     runner.root.rotation.y = 0.22;
-    runner.root.scale.setScalar(1.3);
+    runner.root.scale.setScalar(1.26);
     runner.hoverboard.visible = false;
     runner.jetpack.visible = false;
     runner.magnetAura.visible = false;
@@ -614,8 +614,8 @@ function update(dt: number): void {
     officer.animate(time, 'shake');
 
     runnerContactAO.visible = true;
-    runnerContactAO.position.set(-1.75, 0.018, 2.9);
-    runnerContactAO.scale.setScalar(1.3);
+    runnerContactAO.position.set(-1.95, 0.018, 2.75);
+    runnerContactAO.scale.setScalar(1.26);
     officerContactAO.visible = true;
     officerContactAO.position.set(1.55, 0.018, -0.3);
     officerContactAO.scale.setScalar(1.1);
@@ -849,7 +849,7 @@ function update(dt: number): void {
   runner.animate(time, rMode, speed / 20);
 
   // Update Skatteverket Officer chasing cleanly in lower-left foreground!
-  const officerTargetX = playerX * 0.8 - 1.1;
+  const officerTargetX = playerX * 0.8 - 1.55;
   officer.root.position.x += (officerTargetX - officer.root.position.x) * Math.min(1, dt * 8);
   officer.root.position.y = jetpackTimer > 0 ? -3 : 0;
   officer.root.position.z = officerOffsetZ;
@@ -864,14 +864,14 @@ function update(dt: number): void {
   officerContactAO.position.set(officer.root.position.x, 0.018, officerOffsetZ);
   officerContactAO.scale.setScalar(1.0);
 
-  // Fluffy warm footstep dust sprite puffs kicking up behind Officer & Runner heels (like concept art!)
+  // Soft warm footstep dust sprite puffs kicking up behind Officer & Runner heels (like concept art!)
   if (jetpackTimer <= 0) {
     dustSpawnTimer -= dt;
     if (dustSpawnTimer <= 0) {
       dustSpawnTimer = 0.075;
       spawnDustPuff(officer.root.position.x + 0.14, 0, officerOffsetZ + 0.15, 1.55);
       if (playerY < 0.08 && boardTimer <= 0) {
-        spawnDustPuff(playerX, 0, PLAYER_Z + 0.12, 1.15);
+        spawnDustPuff(playerX, 0, PLAYER_Z + 0.45, 0.9);
       }
     }
   }
@@ -882,7 +882,7 @@ function update(dt: number): void {
     const prog = 1 - Math.max(0, dp.life / dp.maxLife);
     const sz = dp.baseScale * (0.75 + prog * 1.45);
     dp.mesh.scale.set(sz, sz, 1);
-    dp.mat.opacity = 0.48 * (1 - prog) * (1 - prog);
+    dp.mat.opacity = 0.30 * (1 - prog) * (1 - prog);
     if (dp.life <= 0) {
       scene.remove(dp.mesh);
       dp.mat.dispose();

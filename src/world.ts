@@ -114,8 +114,8 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
 
   // === PUFFY CEL-SHADED CLOUDS (positioned right inside the visible sky wedge!) ===
   const clouds: THREE.Group[] = [];
-  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
-  const cloudShadeMat = new THREE.MeshBasicMaterial({ color: 0xd8ebfb, fog: false });
+  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xf3f7fb, fog: false });
+  const cloudShadeMat = new THREE.MeshBasicMaterial({ color: 0xc9dcef, fog: false });
   function makeCloud(scaleX: number, scaleY: number): THREE.Group {
     const cg = new THREE.Group();
     const parts: [number, number, number, number][] = [
@@ -139,7 +139,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   }
   // Carefully framed right in the upper-right and upper-left sky wedge next to the spire
   const cloudPositions: [number, number, number, number, number][] = [
-    [-6.2, 29.5, -128, 2.35, 1.85],  // prominent puffy cloud right of Storkyrkan spire
+    [-6.2, 29.5, -128, 1.7, 1.35],   // prominent puffy cloud right of Storkyrkan spire
     [-37.7, 27.5, -135, 1.8, 1.5],   // softer cloud left of spire
     [-16.7, 39.0, -142, 1.55, 1.25], // high accent cloud
     [9.3, 34.0, -138, 1.65, 1.35],   // framing cloud upper right
@@ -792,8 +792,8 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     vista.add(rCap);
   }
 
-  // Anchored neatly at the curve's visual vanishing point (uCurveX=-0.0019, uCurveY=-0.00012, d=128)
-  vista.position.set(-26.8, -4.3, -130);
+  // Anchored neatly at the curve's visual vanishing point so spire crowns the street gap
+  vista.position.set(-21.5, -4.3, -130);
   scene.add(vista);
 
   // === RIDDARFJÄRDEN WATER & FERRY (Visible during Rooftop Jetpack flight!) ===

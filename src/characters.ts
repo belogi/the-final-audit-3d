@@ -1224,7 +1224,7 @@ export function createOfficerRig(curved = true): OfficerRig {
   const leftArmPivot = makeOfficerArm(-1);
   const rightArmPivot = makeOfficerArm(1);
 
-  // Thick Manila Audit Folder overflowing with white papers under LEFT arm!
+  // Thick Manila Audit Folder overflowing with white papers (screen-LEFT in chase view!)
   const folder = new THREE.Group();
   const folderCover = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 0.40), manilaMat);
   addOutline(folderCover, 1.06, curved);
@@ -1232,11 +1232,11 @@ export function createOfficerRig(curved = true): OfficerRig {
   const papers = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.28, 0.42), whiteMat);
   papers.position.set(-0.01, 0.04, -0.04);
   folder.add(papers);
-  folder.position.set(-0.10, -0.34, 0.06);
-  folder.rotation.z = 0.22;
-  leftArmPivot.add(folder);
+  folder.position.set(0.10, -0.34, 0.06);
+  folder.rotation.z = -0.22;
+  rightArmPivot.add(folder);
 
-  // Dark Clipboard with crisp red AUDIT stamp in RIGHT hand!
+  // Dark Clipboard with crisp red AUDIT stamp
   const clipboard = new THREE.Group();
   const board = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.38, 0.03), boardMat);
   addOutline(board, 1.06, curved);
@@ -1256,18 +1256,20 @@ export function createOfficerRig(curved = true): OfficerRig {
   clipMetal.position.set(0, 0.175, 0);
   clipboard.add(clipMetal);
 
-  clipboard.position.set(0.18, -0.34, 0.10);
-  clipboard.rotation.set(0.25, 0.25, 0.08);
   clipboard.scale.setScalar(1.3);
-  rightArmPivot.add(clipboard);
 
-  // Title-only vertical clipboard on officer's raised LEFT hand (+X = viewer's RIGHT, AUDIT facing viewer!)
+  // Title-only vertical clipboard cloned BEFORE reparenting gameplay clipboard (stays on rightArmPivot = viewer's RIGHT!)
   const titleClipboard = clipboard.clone();
   titleClipboard.position.set(-0.08, -0.46, 0.14);
   titleClipboard.rotation.set(1.42, 0.0, -0.10);
   titleClipboard.scale.setScalar(1.42);
   titleClipboard.visible = false;
   rightArmPivot.add(titleClipboard);
+
+  // Gameplay clipboard on leftArmPivot (-X -> screen-RIGHT in chase view!)
+  clipboard.position.set(-0.18, -0.34, 0.10);
+  clipboard.rotation.set(0.25, -0.25, -0.08);
+  leftArmPivot.add(clipboard);
 
   // === LEGS (Full dark gray trousers + shoes!) ===
   function makeOfficerLeg(side: number): { pivot: THREE.Group; shin: THREE.Group } {
@@ -1300,9 +1302,11 @@ export function createOfficerRig(curved = true): OfficerRig {
 
   const leftLeg = makeOfficerLeg(-1);
   const rightLeg = makeOfficerLeg(1);
+  let shoutMouth: THREE.Mesh | null = null;
 
   function animate(t: number, mode: 'chase' | 'shake' | 'caught'): void {
     const ph = t * 12.2 + 0.9;
+    if (shoutMouth) shoutMouth.visible = mode === 'shake';
     if (mode === 'shake') {
       // Concept-art Title pose: charging mid-stride toward viewer, right fist raised near head (viewer's LEFT), clipboard high (viewer's RIGHT)!
       folder.visible = false;
@@ -1327,8 +1331,8 @@ export function createOfficerRig(curved = true): OfficerRig {
       titleClipboard.visible = false;
       body.position.y = 0;
       body.rotation.set(0.16, 0, 0);
-      leftArmPivot.rotation.set(-0.9, 0, -0.25);
-      rightArmPivot.rotation.set(-1.7, 0, 0.18);
+      leftArmPivot.rotation.set(-1.7, 0, -0.18);
+      rightArmPivot.rotation.set(-0.9, 0, 0.25);
       leftLeg.pivot.rotation.x = -0.25;
       rightLeg.pivot.rotation.x = 0.2;
       leftLeg.shin.rotation.x = 0.3;
@@ -1345,8 +1349,8 @@ export function createOfficerRig(curved = true): OfficerRig {
       leftLeg.shin.rotation.x = Math.max(0.12, -Math.cos(ph) * 0.56 + 0.32);
       rightLeg.shin.rotation.x = Math.max(0.12, Math.cos(ph) * 0.56 + 0.32);
 
-      leftArmPivot.rotation.set(s * 0.25 - 0.38, 0, -0.32);
-      rightArmPivot.rotation.set(-s * 0.45 - 0.68, 0, 0.38);
+      leftArmPivot.rotation.set(-s * 0.45 - 0.68, 0, -0.38);
+      rightArmPivot.rotation.set(s * 0.25 - 0.38, 0, 0.32);
     }
   }
 
@@ -1367,16 +1371,26 @@ export function createOfficerRig(curved = true): OfficerRig {
       // Tuck rear horseshoe & nape hair tightly around the skull so tufts don't stick out
       sculptedHead.traverse((child) => {
         if (child.name.includes('O_HorseshoeHair')) {
-          child.scale.set(0.90, 0.70, 0.68);
-          child.position.z += 0.044;
+          child.scale.set(0.86, 0.62, 0.62);
+          child.position.z += 0.05;
         } else if (child.name.includes('O_NapeHair')) {
-          child.scale.set(0.90, 0.80, 0.62);
-          child.position.z += 0.036;
+          child.scale.set(0.86, 0.72, 0.58);
+          child.position.z += 0.04;
         }
       });
       head.clear();
       head.scale.setScalar(1.06);
       head.add(sculptedHead);
+
+      // Angry open-mouthed shout overlay shown only in Title 'shake' mode
+      shoutMouth = new THREE.Mesh(
+        new THREE.SphereGeometry(0.05, 10, 8),
+        new THREE.MeshBasicMaterial({ color: 0x5a1414 })
+      );
+      shoutMouth.scale.set(1.1, 0.9, 0.35);
+      shoutMouth.position.set(0, -0.09, 0.2);
+      shoutMouth.visible = false;
+      head.add(shoutMouth);
     }
   }
 
