@@ -1,8 +1,10 @@
-export type ShotMode = 'title' | 'gameplay' | 'char' | null;
+export type ShotMode = 'title' | 'gameplay' | 'char' | 'env' | 'env_detail' | null;
 
 const raw = new URLSearchParams(window.location.search).get('shot');
 export const SHOT: ShotMode =
-  raw === 'title' || raw === 'gameplay' || raw === 'char' ? raw : null;
+  raw === 'title' || raw === 'gameplay' || raw === 'char' || raw === 'env' || raw === 'env_detail'
+    ? raw
+    : null;
 
 if (SHOT) {
   let state = 1234567 >>> 0;

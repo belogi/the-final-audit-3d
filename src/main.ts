@@ -631,6 +631,26 @@ function update(dt: number): void {
     return;
   }
 
+  if (SHOT === 'env' || SHOT === 'env_detail') {
+    world.update(dt, 4.5, time);
+    world.setLaneLinesVisible(false);
+    if (pickups.length > 0 || obstacles.length > 0) {
+      clearEntities();
+    }
+    runner.root.visible = false;
+    officer.root.visible = false;
+    runnerContactAO.visible = false;
+    officerContactAO.visible = false;
+    if (SHOT === 'env') {
+      camera.position.set(0, 2.25, 6.8);
+      camera.lookAt(-0.4, 2.1, -18);
+    } else {
+      camera.position.set(1.6, 2.6, 5.2);
+      camera.lookAt(-5.8, 3.6, -5.5);
+    }
+    return;
+  }
+
   if (screen === 'title') {
     world.update(dt, 4.5, time);
     world.setLaneLinesVisible(false);
@@ -1076,6 +1096,11 @@ function loop(ts: number): void {
       } else if (SHOT === 'char') {
         screen = 'character';
         syncScreens();
+      } else if (SHOT === 'env' || SHOT === 'env_detail') {
+        titleScreen.classList.add('hidden');
+        charScreen.classList.add('hidden');
+        hudScreen.classList.add('hidden');
+        modalOverlay.classList.add('hidden');
       }
     }
     if (!shotDone) {
