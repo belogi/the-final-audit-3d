@@ -1,3 +1,4 @@
+import { SHOT } from './shot';
 import * as THREE from 'three';
 import './styles.css';
 import {
@@ -118,6 +119,13 @@ scene.add(runnerContactAO);
 const officerContactAO = makeContactShadowDisc(0.60);
 scene.add(officerContactAO);
 
+// Deterministic shot-mode state (?shot=title|gameplay|char)
+let shotModelsReady = false;
+let shotStarted = false;
+let shotFrame = 0;
+let shotDone = false;
+const SHOT_TARGET_FRAMES = SHOT === 'title' ? 90 : SHOT === 'gameplay' ? 75 : 60;
+
 // Preload TRELLIS.2-Turbo & Blender 4.0 GLB models and hot-swap characters & active obstacles
 preloadGameModels().then(() => {
   runner.upgradeFromGLB();
@@ -130,6 +138,7 @@ preloadGameModels().then(() => {
     scene.add(group);
     o.mesh = group;
   }
+  shotModelsReady = true;
 });
 
 // =========================================================================
@@ -306,6 +315,21 @@ function spawnOpeningSpectacle(): void {
   addPickup('jetpack', 0, 1.45, -92, 0.5);
 }
 
+function spawnConceptLayout(): void {
+  // Exact travel distance over 75 frames at dt=1/60 starting speed=20 (+0.38/s) ≈ 25.3m
+  const lead = 25.3;
+  // ~14 tax documents in the centre lane from z=-5 to -60 (at shot freeze)
+  for (let i = 0; i < 14; i++) {
+    const t = i / 13;
+    const zTarget = -5 - t * 55;
+    const yArc = 1.05 + Math.sin(t * Math.PI) * 0.45;
+    addPickup('doc', 0, yArc, zTarget - lead, i * 0.42);
+  }
+  // Barrier in right lane at z≈-14, yellow retro van in right lane at z≈-40
+  addObstacle('barrier', 1, -14 - lead);
+  addObstacle('van', 1, -40 - lead);
+}
+
 function spawnWave(): void {
   if (jetpackTimer > 0.2) {
     // High sky arcs of tax documents across all 3 lanes during Rooftop Jetpack!
@@ -389,7 +413,8 @@ function resetRun(): void {
   officerOffsetZ = 2.0;
   waveTimer = 2.4;
   pickupTimer = 1.6;
-  spawnOpeningSpectacle();
+  if (SHOT === 'gameplay') spawnConceptLayout();
+  else spawnOpeningSpectacle();
   updateHud();
 }
 
@@ -607,19 +632,21 @@ function update(dt: number): void {
   // World scroll & ambient animation
   world.update(dt, speed, time, playerY);
 
-  // Spawn waves
-  waveTimer -= dt;
-  if (waveTimer <= 0) {
-    spawnWave();
-    waveTimer = Math.max(1.25, 2.35 - (speed - 20) * 0.045);
-  }
-  pickupTimer -= dt;
-  if (pickupTimer <= 0 && jetpackTimer <= 0) {
-    const l = [-1, 0, 1][Math.floor(Math.random() * 3)];
-    if (!obstacles.some((o) => o.lane === l && Math.abs(o.z + 90) < 9)) {
-      addPickup('doc', l, 1.15, -90, Math.random() * 5);
+  // Spawn waves (skipped in deterministic concept screenshot mode)
+  if (SHOT !== 'gameplay') {
+    waveTimer -= dt;
+    if (waveTimer <= 0) {
+      spawnWave();
+      waveTimer = Math.max(1.25, 2.35 - (speed - 20) * 0.045);
     }
-    pickupTimer = 1.1;
+    pickupTimer -= dt;
+    if (pickupTimer <= 0 && jetpackTimer <= 0) {
+      const l = [-1, 0, 1][Math.floor(Math.random() * 3)];
+      if (!obstacles.some((o) => o.lane === l && Math.abs(o.z + 90) < 9)) {
+        addPickup('doc', l, 1.15, -90, Math.random() * 5);
+      }
+      pickupTimer = 1.1;
+    }
   }
 
   // Move & check obstacles
@@ -793,6 +820,33 @@ function update(dt: number): void {
 }
 
 function loop(ts: number): void {
+  if (SHOT) {
+    if (!shotModelsReady) {
+      composer.render();
+      requestAnimationFrame(loop);
+      return;
+    }
+    if (!shotStarted) {
+      shotStarted = true;
+      if (SHOT === 'gameplay') {
+        startRun();
+      } else if (SHOT === 'char') {
+        screen = 'character';
+        syncScreens();
+      }
+    }
+    if (!shotDone) {
+      update(1 / 60);
+      shotFrame++;
+      if (shotFrame >= SHOT_TARGET_FRAMES) {
+        shotDone = true;
+        document.body.dataset.shotReady = '1';
+      }
+    }
+    composer.render();
+    requestAnimationFrame(loop);
+    return;
+  }
   const dt = Math.min(0.05, (ts - lastTs) / 1000);
   lastTs = ts;
   update(dt);
