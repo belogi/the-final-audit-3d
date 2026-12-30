@@ -33,9 +33,9 @@ function getDocGlowMat(): THREE.MeshBasicMaterial {
   c.height = 128;
   const ctx = c.getContext('2d')!;
   const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
-  grad.addColorStop(0, 'rgba(255, 236, 150, 0.6)');
-  grad.addColorStop(0.45, 'rgba(255, 224, 110, 0.26)');
-  grad.addColorStop(1, 'rgba(255, 224, 110, 0)');
+  grad.addColorStop(0, 'rgba(255, 224, 128, 0.30)');
+  grad.addColorStop(0.5, 'rgba(255, 210, 96, 0.14)');
+  grad.addColorStop(1, 'rgba(255, 210, 96, 0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 128, 128);
   const tex = new THREE.CanvasTexture(c);
@@ -373,27 +373,28 @@ export function createPickupMesh(kind: PickupKind): THREE.Group {
     const mat = makeToon({
       map: tex,
       color: 0xffffff,
-      emissive: 0xfff8d6,
-      emissiveIntensity: 0.38,
+      emissive: 0xfff3c4,
+      emissiveIntensity: 0.08,
       side: THREE.DoubleSide,
     });
-    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.85), mat);
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.84), mat);
+    sheet.rotation.z = -0.08;
     sheet.castShadow = false;
     g.add(sheet);
 
-    // World-curved golden glow behind sheet
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), getDocGlowMat());
-    glow.position.z = -0.02;
+    // Subtle world-curved golden glow behind sheet
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.22, 1.22), getDocGlowMat());
+    glow.position.z = -0.025;
     g.add(glow);
 
-    // 4 twinkling 4-point star sparkles around the document
-    const sparkleGeo = new THREE.PlaneGeometry(0.22, 0.22);
+    // 4 delicate twinkling 4-point gold star sparkles around the document
+    const sparkleGeo = new THREE.PlaneGeometry(0.16, 0.16);
     const sparkleMat = getDocSparkleMat();
     const sparkleOffsets: [number, number][] = [
-      [-0.42, 0.38],
-      [0.42, 0.38],
-      [-0.36, -0.4],
-      [0.36, -0.4],
+      [-0.40, 0.36],
+      [0.42, 0.34],
+      [-0.36, -0.38],
+      [0.36, -0.38],
     ];
     const sparkles: THREE.Mesh[] = [];
     for (const [sx, sy] of sparkleOffsets) {

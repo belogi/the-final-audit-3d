@@ -19,6 +19,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { getPaperIconSVG, getSpeakerSVG } from './toon';
 import { createRunnerRig, createOfficerRig } from './characters';
 import { createGamlaStanWorld } from './world';
@@ -41,7 +42,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0xc7e5fa, 0.0042);
+scene.fog = new THREE.FogExp2(0xcfe3f2, 0.0065);
 
 const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 320);
 
@@ -55,19 +56,57 @@ composer.setPixelRatio(initialDpr);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.22,
-  0.42,
-  0.90
+  0.12,
+  0.35,
+  0.96
 );
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
-// Warm golden Nordic sunlight + crisp cool sky bounce
-const hemiLight = new THREE.HemisphereLight(0xdbeeff, 0xb08a5e, 0.85);
+// Subtle storybook colour grade (sRGB space): gentle warm tint, slight desaturation, shadow lift, soft vignette
+const ColorGradeShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uSat: { value: 0.95 },
+    uVignette: { value: 0.12 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uSat;
+    uniform float uVignette;
+    varying vec2 vUv;
+    void main() {
+      vec4 texel = texture2D(tDiffuse, vUv);
+      vec3 col = texel.rgb;
+      // Soft shadow lift & warm golden shift
+      col = col * 0.98 + vec3(0.018, 0.014, 0.016);
+      float luma = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(vec3(luma), col, uSat);
+      col *= vec3(1.03, 1.005, 0.97);
+      // Gentle vignette
+      vec2 d = vUv - vec2(0.5);
+      float vig = 1.0 - dot(d, d) * uVignette * 1.45;
+      col *= clamp(vig, 0.78, 1.0);
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), texel.a);
+    }
+  `,
+};
+const colorGradePass = new ShaderPass(ColorGradeShader);
+composer.addPass(colorGradePass);
+
+// Warm golden Stockholm afternoon sun + cool blue sky bounce
+const hemiLight = new THREE.HemisphereLight(0xcbe2fa, 0xaa8b6a, 0.82);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xffe6bf, 1.55);
-sunLight.position.set(16, 26, 14);
+const sunLight = new THREE.DirectionalLight(0xffdda6, 1.62);
+sunLight.position.set(19, 23, 13);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(1024, 1024);
 sunLight.shadow.camera.near = 2;
@@ -80,8 +119,8 @@ sunLight.shadow.bias = -0.0012;
 sunLight.shadow.normalBias = 0.05;
 scene.add(sunLight);
 
-// Soft rim fill so character backs look vibrant & readable
-const rimLight = new THREE.DirectionalLight(0xd9eeff, 0.48);
+// Soft cool rim fill so character backs stay readable
+const rimLight = new THREE.DirectionalLight(0xd2e9ff, 0.45);
 rimLight.position.set(-10, 12, 22);
 scene.add(rimLight);
 
@@ -188,29 +227,29 @@ const sparkGeo = new THREE.OctahedronGeometry(0.11, 0);
 const sparkYellowMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
 const sparkBlueMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
 const sparkWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-const dustGeo = new THREE.SphereGeometry(0.17, 10, 8);
+const dustGeo = new THREE.SphereGeometry(0.24, 10, 8);
 let dustSpawnTimer = 0;
 
 function spawnDustPuff(x: number, y: number, z: number, baseScale = 1.0): void {
   const mat = new THREE.MeshBasicMaterial({
-    color: 0xf1e5ce,
+    color: 0xf4ead4,
     transparent: true,
-    opacity: 0.68,
+    opacity: 0.56,
     depthWrite: false,
   });
   const mesh = new THREE.Mesh(dustGeo, mat);
   mesh.position.set(
-    x + (Math.random() - 0.5) * 0.26,
-    y + 0.10 + Math.random() * 0.08,
-    z + 0.16 + Math.random() * 0.22
+    x + (Math.random() - 0.5) * 0.34,
+    y + 0.14 + Math.random() * 0.10,
+    z + 0.18 + Math.random() * 0.24
   );
-  mesh.scale.setScalar(baseScale * 0.55);
+  mesh.scale.setScalar(baseScale * 0.78);
   scene.add(mesh);
-  const maxLife = 0.42 + Math.random() * 0.16;
+  const maxLife = 0.54 + Math.random() * 0.18;
   dustPuffs.push({
     mesh,
     mat,
-    vel: new THREE.Vector3((Math.random() - 0.5) * 0.9, 0.55 + Math.random() * 0.45, 2.6 + Math.random() * 1.4),
+    vel: new THREE.Vector3((Math.random() - 0.5) * 1.1, 0.72 + Math.random() * 0.52, 2.5 + Math.random() * 1.4),
     life: maxLife,
     maxLife,
     baseScale,
@@ -355,9 +394,9 @@ function spawnWave(): void {
 
   // Always guarantee a crisp trail of documents down the open lane!
   const freeLane = lanes[blockCount];
-  const docCount = 5 + Math.floor(Math.random() * 3);
+  const docCount = 8 + Math.floor(Math.random() * 3);
   for (let k = 0; k < docCount; k++) {
-    addPickup('doc', freeLane, 1.08 + Math.sin((k / docCount) * Math.PI) * 0.35, baseZ + 4 - k * 3.1, k * 0.5);
+    addPickup('doc', freeLane, 1.08 + Math.sin((k / docCount) * Math.PI) * 0.35, baseZ + 4 - k * 2.6, k * 0.5);
   }
 
   // Occasional Magnet or Jetpack power-up
@@ -410,6 +449,8 @@ function resetRun(): void {
   invulnTimer = 0;
   shakeTimer = 0;
   hitstopTimer = 0;
+  runner.root.scale.setScalar(1);
+  officer.root.scale.setScalar(1);
   officerOffsetZ = 2.0;
   waveTimer = 2.4;
   pickupTimer = 1.6;
@@ -507,43 +548,33 @@ function update(dt: number): void {
 
   if (screen === 'title') {
     world.update(dt, 4.5, time, 0);
-    // Heroic front pose flanking the green PLAY button cleanly!
-    runner.root.position.set(-1.78, 0, 2.62);
-    runner.root.rotation.y = 0.3;
+    // Keep title road clean and unobstructed (no floating gameplay pickups!)
+    if (pickups.length > 0 || obstacles.length > 0) {
+      clearEntities();
+    }
+
+    // Large foreground Runner in concept hero lunge pose flanking the green PLAY button cleanly!
+    runner.root.position.set(-1.62, 0, 2.75);
+    runner.root.rotation.y = 0.24;
+    runner.root.scale.setScalar(1.16);
     runner.hoverboard.visible = false;
     runner.jetpack.visible = false;
     runner.magnetAura.visible = false;
-    runner.animate(time, 'hero', 1);
+    runner.animate(time, 'heroLunge', 1);
 
-    officer.root.position.set(1.9, 0, -0.6);
-    officer.root.rotation.y = -0.34;
+    officer.root.position.set(1.95, 0, -0.55);
+    officer.root.rotation.y = -0.22;
+    officer.root.scale.setScalar(1.06);
     officer.animate(time, 'shake');
 
     runnerContactAO.visible = true;
-    runnerContactAO.position.set(-1.78, 0.018, 2.62);
-    runnerContactAO.scale.setScalar(1.0);
+    runnerContactAO.position.set(-1.62, 0.018, 2.75);
+    runnerContactAO.scale.setScalar(1.16);
     officerContactAO.visible = true;
-    officerContactAO.position.set(1.9, 0.018, -0.6);
+    officerContactAO.position.set(1.95, 0.018, -0.55);
 
-    // Decorative gentle floating documents in street behind characters
-    if (pickups.length === 0) {
-      for (let i = 0; i < 6; i++) {
-        addPickup('doc', i % 2 === 0 ? -1 : 1, 1.15 + (i % 3) * 0.28, -9 - i * 4.5, i * 0.7);
-      }
-    }
-    for (const p of pickups) {
-      p.mesh.position.y = p.y + Math.sin(time * 3 + p.phase) * 0.22;
-      p.mesh.rotation.y = Math.sin(time * 2 + p.phase) * 0.35;
-      const sparkles = p.mesh.userData.sparkles as THREE.Mesh[] | undefined;
-      if (sparkles) {
-        for (let si = 0; si < sparkles.length; si++) {
-          sparkles[si].scale.setScalar(0.55 + 0.55 * Math.abs(Math.sin(time * 5 + si * 1.7 + p.phase)));
-        }
-      }
-    }
-
-    camera.position.set(0, 1.95, 7.6);
-    camera.lookAt(0, 1.6, -18);
+    camera.position.set(0, 1.92, 7.2);
+    camera.lookAt(0, 1.58, -18);
     return;
   }
 
@@ -553,6 +584,7 @@ function update(dt: number): void {
     // Center character cleanly inside the LEFT stage area on desktop!
     runner.root.position.set(0, 0, 0);
     runner.root.rotation.y = charYaw;
+    runner.root.scale.setScalar(1);
     runner.hoverboard.visible = false;
     runner.jetpack.visible = false;
     runner.magnetAura.visible = false;
@@ -560,6 +592,7 @@ function update(dt: number): void {
 
     officer.root.position.set(-2.4, 0, -6.5);
     officer.root.rotation.y = 0.2;
+    officer.root.scale.setScalar(1);
     officer.animate(time, 'shake');
 
     runnerContactAO.visible = true;
@@ -784,10 +817,10 @@ function update(dt: number): void {
   if (jetpackTimer <= 0) {
     dustSpawnTimer -= dt;
     if (dustSpawnTimer <= 0) {
-      dustSpawnTimer = 0.085;
-      spawnDustPuff(officer.root.position.x + 0.16, 0, officerOffsetZ + 0.15, 1.15);
+      dustSpawnTimer = 0.075;
+      spawnDustPuff(officer.root.position.x + 0.16, 0, officerOffsetZ + 0.15, 1.38);
       if (playerY < 0.08 && boardTimer <= 0) {
-        spawnDustPuff(playerX, 0, PLAYER_Z + 0.12, 0.82);
+        spawnDustPuff(playerX, 0, PLAYER_Z + 0.12, 0.98);
       }
     }
   }

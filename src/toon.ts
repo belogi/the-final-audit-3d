@@ -9,15 +9,16 @@ let sharedGradientMap: THREE.DataTexture | null = null;
 
 export function getToonGradient(): THREE.DataTexture {
   if (sharedGradientMap) return sharedGradientMap;
-  // Crisp 3-band Subway Surfers style cel ramp (warm dark shadow -> mid -> bright highlight)
+  // Soft 4-band storybook cel ramp (warm gentle shadow -> mid -> bright highlight)
   const data = new Uint8Array([
-    138, 138, 138, 255,
-    208, 208, 208, 255,
+    160, 160, 160, 255,
+    196, 196, 196, 255,
+    226, 226, 226, 255,
     255, 255, 255, 255,
   ]);
-  const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
-  tex.minFilter = THREE.NearestFilter;
-  tex.magFilter = THREE.NearestFilter;
+  const tex = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;
   tex.needsUpdate = true;
   sharedGradientMap = tex;
@@ -91,6 +92,21 @@ const outlineMatStraight = new THREE.MeshBasicMaterial({
   side: THREE.BackSide,
 });
 
+const softBuildingOutlineMat = new THREE.MeshBasicMaterial({
+  color: 0x4b3a30,
+  side: THREE.BackSide,
+  transparent: true,
+  opacity: 0.42,
+});
+applyWorldCurve(softBuildingOutlineMat, 'outline_soft_curved');
+
+const softBuildingOutlineStraight = new THREE.MeshBasicMaterial({
+  color: 0x4b3a30,
+  side: THREE.BackSide,
+  transparent: true,
+  opacity: 0.42,
+});
+
 export function addOutline(
   mesh: THREE.Mesh,
   thickness = 1.045,
@@ -99,6 +115,23 @@ export function addOutline(
   const hull = new THREE.Mesh(
     mesh.geometry,
     curved ? outlineMatCurved : outlineMatStraight
+  );
+  hull.scale.setScalar(thickness);
+  hull.castShadow = false;
+  hull.receiveShadow = false;
+  hull.renderOrder = -1;
+  mesh.add(hull);
+  return hull;
+}
+
+export function addSoftOutline(
+  mesh: THREE.Mesh,
+  thickness = 1.008,
+  curved = true
+): THREE.Mesh {
+  const hull = new THREE.Mesh(
+    mesh.geometry,
+    curved ? softBuildingOutlineMat : softBuildingOutlineStraight
   );
   hull.scale.setScalar(thickness);
   hull.castShadow = false;
@@ -118,31 +151,41 @@ function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCo
 
 export function createCobbleTexture(): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(512, 512);
-  // Warm, softly contrasting mortar so glowing white docs & barriers pop cleanly
-  ctx.fillStyle = '#6e6254';
+  // Soft warm grey-beige mortar matching Gamla Stan concept art
+  ctx.fillStyle = '#7a7570';
   ctx.fillRect(0, 0, 512, 512);
 
-  const rows = 12;
+  const rows = 14;
   const rowH = 512 / rows;
-  const shades = ['#a89580', '#9c8b78', '#b3a08a', '#8f7f6e', '#a6927c', '#bba892'];
+  const shades = ['#a7a39c', '#9c968e', '#b2ada5', '#8f8a83', '#aaa49a', '#bdb6ab'];
 
   for (let r = 0; r < rows; r++) {
-    const cols = 8;
+    const cols = 9;
     const colW = 512 / cols;
     const shift = (r % 2) * (colW * 0.5);
     for (let k = -1; k <= cols; k++) {
-      const x = k * colW + shift + 3;
-      const y = r * rowH + 3;
-      const w = colW - 6;
-      const h = rowH - 6;
-      ctx.fillStyle = shades[(r * 7 + (k + 10) * 3) % shades.length];
+      // Deterministic pseudo-random ±15% jitter per stone
+      const hash = Math.sin(r * 127.1 + (k + 12) * 311.7) * 43758.5453;
+      const frac = hash - Math.floor(hash);
+      const jitterW = (frac - 0.5) * 0.14 * colW;
+      const hash2 = Math.sin(r * 269.5 + (k + 12) * 183.3) * 29432.1234;
+      const frac2 = hash2 - Math.floor(hash2);
+      const x = k * colW + shift + 2.5 - jitterW * 0.5;
+      const y = r * rowH + 2.5 + (frac2 - 0.5) * 2.0;
+      const w = colW - 5.0 + jitterW;
+      const h = rowH - 5.0;
+      ctx.fillStyle = shades[(r * 7 + (k + 14) * 3 + Math.floor(frac * 6)) % shades.length];
       ctx.beginPath();
-      ctx.roundRect(x, y, w, h, 7);
+      ctx.roundRect(x, y, Math.max(8, w), Math.max(8, h), 8);
       ctx.fill();
-      // Soft top highlight on each stone
-      ctx.fillStyle = 'rgba(255, 248, 235, 0.16)';
+      // Subtle top-left highlight & bottom-right bevel shadow
+      ctx.fillStyle = 'rgba(255, 250, 238, 0.22)';
       ctx.beginPath();
-      ctx.roundRect(x + 2, y + 2, w - 4, h * 0.36, 4);
+      ctx.roundRect(x + 2, y + 1.5, Math.max(4, w - 7), h * 0.34, 4);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(42, 34, 28, 0.16)';
+      ctx.beginPath();
+      ctx.roundRect(x + 4, y + h * 0.68, Math.max(4, w - 5), h * 0.28, 4);
       ctx.fill();
     }
   }
@@ -150,44 +193,52 @@ export function createCobbleTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3.2, 6);
+  tex.repeat.set(4, 8);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
 export function createPaverTexture(): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = '#d9d0c2';
+  ctx.fillStyle = '#c9c4ba';
   ctx.fillRect(0, 0, 256, 256);
 
-  const grid = 4;
-  const cell = 256 / grid;
-  const shades = ['#dcd3c5', '#d5ccbe', '#e0d7c9', '#d1c7b8', '#dad1c3'];
-  for (let r = 0; r < grid; r++) {
-    for (let k = 0; k < grid; k++) {
-      ctx.fillStyle = shades[(r * 5 + k * 3) % shades.length];
-      ctx.fillRect(k * cell + 2, r * cell + 2, cell - 4, cell - 4);
+  // Larger grey flagstones matching concept sidewalks
+  const rows = 2;
+  const cols = 2;
+  const cw = 256 / cols;
+  const ch = 256 / rows;
+  const shades = ['#cfc9bf', '#c5bfb5', '#d4cec4', '#beb8ae'];
+  for (let r = 0; r < rows; r++) {
+    for (let k = 0; k < cols; k++) {
+      ctx.fillStyle = shades[(r * 3 + k) % shades.length];
+      ctx.fillRect(k * cw + 2, r * ch + 2, cw - 4, ch - 4);
+      ctx.fillStyle = 'rgba(255, 252, 245, 0.14)';
+      ctx.fillRect(k * cw + 4, r * ch + 4, cw - 8, 8);
     }
   }
-  ctx.strokeStyle = '#a89e8f';
+  ctx.strokeStyle = '#9c968c';
   ctx.lineWidth = 3;
-  for (let i = 0; i <= grid; i++) {
-    const p = i * cell;
+  for (let i = 0; i <= cols; i++) {
     ctx.beginPath();
-    ctx.moveTo(p, 0);
-    ctx.lineTo(p, 256);
+    ctx.moveTo(i * cw, 0);
+    ctx.lineTo(i * cw, 256);
     ctx.stroke();
+  }
+  for (let i = 0; i <= rows; i++) {
     ctx.beginPath();
-    ctx.moveTo(0, p);
-    ctx.lineTo(256, p);
+    ctx.moveTo(0, i * ch);
+    ctx.lineTo(256, i * ch);
     ctx.stroke();
   }
 
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1.2, 5);
+  tex.repeat.set(1.5, 4.5);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -211,9 +262,10 @@ export function createStuccoTexture(hex: string): THREE.CanvasTexture {
 
 export function createFacadeTexture(
   wallHex: string,
-  floors: number,
+  upperFloors: number,
   widthM: number,
-  heightM: number
+  heightM: number,
+  pedimentStyle = 0
 ): THREE.CanvasTexture {
   const W = 512;
   const H = Math.round((512 * heightM) / widthM);
@@ -224,52 +276,118 @@ export function createFacadeTexture(
   ctx.fillStyle = wallHex;
   ctx.fillRect(0, 0, W, H);
 
-  // Soft vertical warmth gradient matching createStuccoTexture
+  // Subtle soft plaster vertical warmth & very light weathered patches
   const shade = ctx.createLinearGradient(0, 0, 0, H);
-  shade.addColorStop(0, 'rgba(255, 248, 225, 0.14)');
-  shade.addColorStop(0.7, 'rgba(255, 248, 225, 0)');
-  shade.addColorStop(1, 'rgba(40, 20, 10, 0.12)');
+  shade.addColorStop(0, 'rgba(255, 248, 228, 0.14)');
+  shade.addColorStop(0.65, 'rgba(255, 248, 228, 0.0)');
+  shade.addColorStop(1, 'rgba(42, 24, 14, 0.10)');
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, W, H);
 
-  // Corner pilasters (left & right, symmetric)
-  const pilW = 0.28 * pxPerM;
-  ctx.fillStyle = 'rgba(255, 250, 238, 0.28)';
+  for (let i = 0; i < 18; i++) {
+    const h1 = Math.sin(i * 91.7 + pedimentStyle * 13.3 + widthM * 7.1) * 43758.5;
+    const f1 = h1 - Math.floor(h1);
+    const h2 = Math.sin(i * 53.1 + upperFloors * 17.9) * 29431.2;
+    const f2 = h2 - Math.floor(h2);
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 246, 225, 0.06)' : 'rgba(65, 38, 22, 0.055)';
+    ctx.beginPath();
+    ctx.ellipse(f1 * W, f2 * H * 0.72, 34 + f1 * 48, 20 + f2 * 30, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Subtle corner pilasters (warm cream edge molding, no stark black bars)
+  const pilW = 0.24 * pxPerM;
+  ctx.fillStyle = 'rgba(250, 242, 224, 0.28)';
   ctx.fillRect(0, 0, pilW, H);
   ctx.fillRect(W - pilW, 0, pilW, H);
-  ctx.fillStyle = 'rgba(42, 32, 28, 0.18)';
+  ctx.fillStyle = 'rgba(58, 42, 32, 0.16)';
   ctx.fillRect(pilW, 0, 2, H);
   ctx.fillRect(W - pilW - 2, 0, 2, H);
 
-  const floorStart = 2.9;
-  const floorH = 2.6;
+  // === RUSTICATED BEIGE STONE GROUND FLOOR (0..3.4m) ===
+  const gfH = 3.4;
+  const gfTopY = toY(gfH);
+  ctx.fillStyle = '#d9cbb0';
+  ctx.fillRect(0, gfTopY, W, H - gfTopY);
 
-  // Floor cornice bands between floors
+  // Subtle vertical ground-floor gradient
+  const gfShade = ctx.createLinearGradient(0, gfTopY, 0, H);
+  gfShade.addColorStop(0, 'rgba(255, 250, 238, 0.12)');
+  gfShade.addColorStop(0.85, 'rgba(70, 52, 36, 0.06)');
+  gfShade.addColorStop(1, 'rgba(55, 40, 28, 0.24)');
+  ctx.fillStyle = gfShade;
+  ctx.fillRect(0, gfTopY, W, H - gfTopY);
+
+  // Ashlar courses every ~0.45m with staggered vertical joints
+  const courseM = 0.45;
+  const courses = Math.ceil(gfH / courseM);
+  for (let row = 0; row < courses; row++) {
+    const yBottom = row * courseM;
+    const yTop = Math.min(gfH, yBottom + courseM);
+    const pyTop = toY(yTop);
+    const pyBot = toY(yBottom);
+    const bh = pyBot - pyTop;
+    const blockCount = 6;
+    const bw = W / blockCount;
+    const off = (row % 2) * (bw * 0.5);
+    for (let b = -1; b <= blockCount; b++) {
+      const bx = b * bw + off;
+      const hash = Math.sin(row * 31.7 + (b + 5) * 73.1) * 4375.5;
+      const f = hash - Math.floor(hash);
+      ctx.fillStyle = f > 0.5 ? 'rgba(255, 248, 230, 0.08)' : 'rgba(92, 74, 54, 0.07)';
+      ctx.fillRect(bx + 1, pyTop + 1, bw - 2, Math.max(1, bh - 2));
+      // Staggered vertical groove
+      ctx.fillStyle = 'rgba(72, 56, 42, 0.22)';
+      ctx.fillRect(bx, pyTop, 2, bh);
+    }
+    // Horizontal ashlar groove + slight bevel highlight
+    ctx.fillStyle = 'rgba(68, 52, 38, 0.28)';
+    ctx.fillRect(0, pyBot - 2, W, 2.5);
+    ctx.fillStyle = 'rgba(255, 250, 240, 0.22)';
+    ctx.fillRect(0, pyBot + 0.5, W, 1.5);
+  }
+
+  // Dark plinth base strip right along sidewalk
+  const plinthY = toY(0.45);
+  ctx.fillStyle = '#9f9482';
+  ctx.fillRect(0, plinthY, W, H - plinthY);
+  ctx.fillStyle = 'rgba(55, 42, 32, 0.35)';
+  ctx.fillRect(0, plinthY, W, 3);
+
+  const floorStart = 3.65;
+  const floorH = 2.7;
+
+  // Molded cornice & string-course bands
   const drawCornice = (yM: number, thickM: number): void => {
     const ch = thickM * pxPerM;
     const cy = toY(yM + thickM);
-    ctx.fillStyle = '#fbf6ea';
+    ctx.fillStyle = '#f6efe0';
     ctx.fillRect(0, cy, W, ch);
-    ctx.fillStyle = '#2a201c';
+    ctx.fillStyle = 'rgba(60, 44, 34, 0.45)';
     ctx.fillRect(0, cy, W, 2);
-    ctx.fillStyle = 'rgba(60, 30, 20, 0.35)';
-    ctx.fillRect(0, cy + ch, W, 4);
+    ctx.fillStyle = 'rgba(55, 34, 22, 0.28)';
+    ctx.fillRect(0, cy + ch, W, 5);
   };
 
-  for (let f = 0; f < floors; f++) {
-    drawCornice(floorStart + f * floorH - 0.09, 0.18);
+  // Prominent string course above ground floor
+  drawCornice(gfH, 0.24);
+  for (let f = 1; f < upperFloors; f++) {
+    drawCornice(floorStart + f * floorH - 0.14, 0.12);
   }
-  drawCornice(floorStart + floors * floorH - 0.15, 0.3);
+  // Top roof cornice band
+  drawCornice(heightM - 0.38, 0.34);
 
-  // 3 symmetric window columns per floor
-  const cols = [0.2, 0.5, 0.8];
-  const winWM = 1.1;
-  const winHM = 1.55;
-  const frameM = 0.11;
+  // Window columns: 2 for 5m narrow houses, 3 for 6–7m houses
+  const cols = widthM <= 5.5 ? [0.29, 0.71] : [0.19, 0.5, 0.81];
+  const winWM = widthM <= 5.5 ? 1.06 : 1.08;
+  const winHM = 1.72;
+  const frameM = 0.1;
+  const outlineCol = '#3b2d26';
 
-  for (let f = 0; f < floors; f++) {
-    const centerYM = floorStart + (f + 0.5) * floorH;
-    for (const frac of cols) {
+  for (let f = 0; f < upperFloors; f++) {
+    const centerYM = floorStart + (f + 0.48) * floorH;
+    for (let ci = 0; ci < cols.length; ci++) {
+      const frac = cols[ci];
       const cx = widthM * frac * pxPerM;
       const ww = winWM * pxPerM;
       const wh = winHM * pxPerM;
@@ -277,92 +395,109 @@ export function createFacadeTexture(
       const left = cx - ww / 2;
       const top = toY(centerYM + winHM / 2);
 
-      // Subtle shutter shadow strips flanking each window
-      ctx.fillStyle = 'rgba(42, 32, 28, 0.09)';
-      ctx.fillRect(left - fw * 0.65, top, fw * 0.65, wh);
-      ctx.fillRect(left + ww, top, fw * 0.65, wh);
+      // Soft cast shadow beneath sill and right side (fake depth!)
+      ctx.fillStyle = 'rgba(42, 26, 18, 0.18)';
+      ctx.fillRect(left + 4, top + 6, ww + 2, wh + 6);
 
-      // Outer dark outline & white frame
-      ctx.fillStyle = '#fdfaf2';
+      // Cream outer window surround
+      ctx.fillStyle = '#faf4e6';
       ctx.fillRect(left, top, ww, wh);
-      ctx.strokeStyle = '#2a201c';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = outlineCol;
+      ctx.lineWidth = 2.2;
       ctx.strokeRect(left, top, ww, wh);
 
-      // Glass recess with vertical sky gradient
+      // Dark recessed inner reveal
       const gx = left + fw;
       const gy = top + fw;
       const gw = ww - fw * 2;
       const gh = wh - fw * 2;
+      ctx.fillStyle = '#2d3b46';
+      ctx.fillRect(gx - 2, gy - 2, gw + 4, gh + 4);
+
+      // Glass with soft blue-grey vertical sky gradient
       const gGrad = ctx.createLinearGradient(0, gy, 0, gy + gh);
-      gGrad.addColorStop(0, '#4f86b3');
-      gGrad.addColorStop(1, '#9fcbe8');
+      gGrad.addColorStop(0, '#4d7aa0');
+      gGrad.addColorStop(0.55, '#76a4c7');
+      gGrad.addColorStop(1, '#a9cbe3');
       ctx.fillStyle = gGrad;
       ctx.fillRect(gx, gy, gw, gh);
 
-      // Diagonal white reflection sheen (clipped inside glass)
+      // Subtle inner top/left shadow for recess depth
+      ctx.fillStyle = 'rgba(20, 32, 46, 0.28)';
+      ctx.fillRect(gx, gy, gw, 7);
+      ctx.fillRect(gx, gy, 6, gh);
+
+      // Diagonal soft glass reflection sheen
       ctx.save();
       ctx.beginPath();
       ctx.rect(gx, gy, gw, gh);
       ctx.clip();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.20)';
       ctx.beginPath();
       ctx.moveTo(gx + gw * 0.08, gy + gh);
-      ctx.lineTo(gx + gw * 0.36, gy + gh);
+      ctx.lineTo(gx + gw * 0.34, gy + gh);
       ctx.lineTo(gx + gw * 0.72, gy);
-      ctx.lineTo(gx + gw * 0.44, gy);
+      ctx.lineTo(gx + gw * 0.46, gy);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
 
-      // White cross mullions (vertical center, horizontal at 60% down from top)
-      const mulW = Math.max(4, Math.round(0.065 * pxPerM));
-      ctx.fillStyle = '#fdfaf2';
+      // Cream 2×3 mullions (1 vertical, 2 horizontal)
+      const mulW = Math.max(3.5, Math.round(0.058 * pxPerM));
+      ctx.fillStyle = '#faf4e6';
       ctx.fillRect(cx - mulW / 2, gy, mulW, gh);
-      ctx.fillRect(gx, gy + gh * 0.4 - mulW / 2, gw, mulW);
+      ctx.fillRect(gx, gy + gh * 0.33 - mulW / 2, gw, mulW);
+      ctx.fillRect(gx, gy + gh * 0.67 - mulW / 2, gw, mulW);
 
-      // Window sill below
-      const sillW = 1.3 * pxPerM;
+      // Molded window sill
+      const sillW = 1.28 * pxPerM;
       const sillH = 0.1 * pxPerM;
       const sillX = cx - sillW / 2;
       const sillY = top + wh - 1;
-      ctx.fillStyle = '#fdfaf2';
+      ctx.fillStyle = '#f8f1e2';
       ctx.fillRect(sillX, sillY, sillW, sillH);
-      ctx.strokeStyle = '#2a201c';
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = outlineCol;
+      ctx.lineWidth = 2;
       ctx.strokeRect(sillX, sillY, sillW, sillH);
 
-      // Pediment above: triangle on floor 0, flat hood with keystone on other floors
+      // Floor 1 (first upper floor) pediments alternate triangular & segmental arch
       if (f === 0) {
-        const pedW = 1.35 * pxPerM;
-        const pedH = 0.38 * pxPerM;
+        const useArch = (pedimentStyle + ci) % 2 === 1;
+        const pedW = 1.32 * pxPerM;
+        const pedH = 0.34 * pxPerM;
         const baseY = top - 2;
-        ctx.fillStyle = '#fdfaf2';
+        ctx.fillStyle = '#f8f1e2';
+        ctx.strokeStyle = outlineCol;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.moveTo(cx - pedW / 2, baseY);
-        ctx.lineTo(cx, baseY - pedH);
-        ctx.lineTo(cx + pedW / 2, baseY);
-        ctx.closePath();
+        if (useArch) {
+          ctx.moveTo(cx - pedW / 2, baseY);
+          ctx.quadraticCurveTo(cx, baseY - pedH * 1.4, cx + pedW / 2, baseY);
+          ctx.closePath();
+        } else {
+          ctx.moveTo(cx - pedW / 2, baseY);
+          ctx.lineTo(cx, baseY - pedH);
+          ctx.lineTo(cx + pedW / 2, baseY);
+          ctx.closePath();
+        }
         ctx.fill();
-        ctx.strokeStyle = '#2a201c';
-        ctx.lineWidth = 3;
         ctx.stroke();
       } else {
-        const hoodW = 1.3 * pxPerM;
-        const hoodH = 0.14 * pxPerM;
+        // Upper floors: clean molded hood + subtle keystone
+        const hoodW = 1.28 * pxPerM;
+        const hoodH = 0.13 * pxPerM;
         const hx = cx - hoodW / 2;
         const hy = top - hoodH - 2;
-        ctx.fillStyle = '#fdfaf2';
+        ctx.fillStyle = '#f8f1e2';
         ctx.fillRect(hx, hy, hoodW, hoodH);
-        ctx.strokeStyle = '#2a201c';
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = outlineCol;
+        ctx.lineWidth = 2;
         ctx.strokeRect(hx, hy, hoodW, hoodH);
-        // Keystone center accent
-        const kw = 0.18 * pxPerM;
-        const kh = 0.2 * pxPerM;
-        ctx.fillStyle = '#f5eee0';
-        ctx.fillRect(cx - kw / 2, hy - (kh - hoodH) * 0.4, kw, kh);
-        ctx.strokeRect(cx - kw / 2, hy - (kh - hoodH) * 0.4, kw, kh);
+        const kw = 0.16 * pxPerM;
+        const kh = 0.19 * pxPerM;
+        ctx.fillStyle = '#eee4d0';
+        ctx.fillRect(cx - kw / 2, hy - (kh - hoodH) * 0.35, kw, kh);
+        ctx.strokeRect(cx - kw / 2, hy - (kh - hoodH) * 0.35, kw, kh);
       }
     }
   }
@@ -374,16 +509,43 @@ export function createFacadeTexture(
 }
 
 
-export function createAwningTexture(stripeColor: string): THREE.CanvasTexture {
+export function createAwningTexture(baseColor: string): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(256, 128);
-  const count = 8;
-  const sw = 256 / count;
-  for (let i = 0; i < count; i++) {
-    ctx.fillStyle = i % 2 === 0 ? stripeColor : '#fffdf5';
-    ctx.fillRect(i * sw, 0, sw + 1, 128);
+  ctx.clearRect(0, 0, 256, 128);
+  // Warm solid canvas fabric body (matches cream/burgundy/forest concept awnings)
+  ctx.fillStyle = baseColor;
+  ctx.fillRect(0, 0, 256, 98);
+
+  // Subtle woven panel seam lines
+  ctx.fillStyle = 'rgba(55, 38, 22, 0.08)';
+  for (let x = 0; x < 256; x += 32) {
+    ctx.fillRect(x, 0, 2, 98);
   }
-  ctx.fillStyle = 'rgba(0,0,0,0.12)';
-  ctx.fillRect(0, 108, 256, 20);
+  // Gentle fold shadow near valance edge
+  const g = ctx.createLinearGradient(0, 0, 0, 98);
+  g.addColorStop(0, 'rgba(255, 250, 235, 0.18)');
+  g.addColorStop(0.85, 'rgba(40, 28, 16, 0.0)');
+  g.addColorStop(1, 'rgba(40, 28, 16, 0.18)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 98);
+
+  // Scalloped hanging valance along bottom edge (alpha-tested in world.ts)
+  const scallops = 8;
+  const sw = 256 / scallops;
+  ctx.fillStyle = baseColor;
+  for (let i = 0; i < scallops; i++) {
+    ctx.beginPath();
+    ctx.arc(i * sw + sw * 0.5, 98, sw * 0.5, 0, Math.PI, false);
+    ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(50, 34, 22, 0.25)';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < scallops; i++) {
+    ctx.beginPath();
+    ctx.arc(i * sw + sw * 0.5, 98, sw * 0.5, 0.08, Math.PI - 0.08, false);
+    ctx.stroke();
+  }
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
