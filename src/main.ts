@@ -10,6 +10,7 @@ import {
   OUTFIT_COLORS,
   OUTFIT_TYPES,
   PLAYER_Z,
+  ROAD_HALF_WIDTH,
   SKIN_COLORS,
   type ScreenMode,
 } from './types';
@@ -314,6 +315,11 @@ let invulnTimer = 0;
 let shakeTimer = 0;
 let hitstopTimer = 0;
 let officerOffsetZ = 2.0;
+let officerX = 0;
+let officerY = 0;
+let officerVelY = 0;
+let officerIsJumping = false;
+let officerLane = 0;
 
 let waveTimer = 0;
 let pickupTimer = 0;
@@ -485,6 +491,13 @@ function resetRun(): void {
   runner.root.scale.setScalar(1.20);
   officer.root.scale.setScalar(1.12);
   officerOffsetZ = 2.25;
+  officerX = SHOT === 'gameplay' ? -1.22 * 0.78 - 1.55 : 0;
+  officerY = 0;
+  officerVelY = 0;
+  officerIsJumping = false;
+  officerLane = 0;
+  officer.root.position.set(officerX, 0, officerOffsetZ);
+  officer.root.rotation.z = 0;
   waveTimer = 2.4;
   pickupTimer = 1.6;
   if (SHOT === 'gameplay') spawnConceptLayout();
@@ -548,6 +561,11 @@ function togglePause(): void {
 function triggerGameOver(): void {
   screen = 'gameover';
   officerOffsetZ = 1.15;
+  officerY = 0;
+  officerVelY = 0;
+  officerIsJumping = false;
+  officer.root.position.y = 0;
+  officer.root.rotation.z = 0;
   sfx.stamp();
   const finalScore = Math.floor(score);
   let newBest = false;
@@ -817,15 +835,146 @@ function update(dt: number): void {
   const rMode = slideTimer > 0 ? 'slide' : isJumping ? 'jump' : 'run';
   runner.animate(time, rMode, speed / 20);
 
-  // Update Skatteverket Officer chasing diagonally in lower-left foreground with feet fully visible!
-  const officerTargetX = visualRunnerX * 0.78 - 1.55;
-  officer.root.position.x += (officerTargetX - officer.root.position.x) * Math.min(1, dt * 8);
-  officer.root.position.y = 0;
-  officer.root.position.z = officerOffsetZ;
+  // Update Skatteverket Officer — deterministic concept framing in QA shot, smart obstacle-avoiding chase AI in live play!
+  if (SHOT === 'gameplay') {
+    const officerTargetX = visualRunnerX * 0.78 - 1.55;
+    officerX += (officerTargetX - officerX) * Math.min(1, dt * 8);
+    officerY = 0;
+    officer.root.rotation.z = 0;
+  } else {
+    const officerZ = officerOffsetZ;
+    const tallLookahead = Math.max(8.0, speed * 0.44);
+    const lowLookahead = Math.max(4.0, speed * 0.21);
+    const isLaneBlockedByTall = (l: number): boolean =>
+      obstacles.some(
+        (o) =>
+          !o.jumpable &&
+          o.lane === l &&
+          o.z + o.halfZ > officerZ - tallLookahead &&
+          o.z - o.halfZ < officerZ + 0.75
+      );
+    const isLaneBlockedByLow = (l: number): boolean =>
+      obstacles.some(
+        (o) =>
+          o.jumpable &&
+          o.lane === l &&
+          o.z + o.halfZ > officerZ - lowLookahead &&
+          o.z - o.halfZ < officerZ + 0.60
+      );
+
+    const candidateLanes = [-1, 0, 1];
+    const safeLanes = candidateLanes.filter((l) => !isLaneBlockedByTall(l));
+    if (safeLanes.length > 0) {
+      let bestLane = safeLanes[0];
+      let bestScore = Infinity;
+      for (const l of safeLanes) {
+        const s =
+          Math.abs(l - lane) * 10 +
+          (isLaneBlockedByLow(l) && l !== lane ? 3 : 0) +
+          Math.abs(l - officerLane) * 0.6;
+        if (s < bestScore) {
+          bestScore = s;
+          bestLane = l;
+        }
+      }
+      officerLane = bestLane;
+    } else {
+      // Fallback: pick lane whose nearest tall obstacle is farthest ahead of the officer
+      let bestLane = officerLane;
+      let farthestFront = Infinity;
+      for (const l of candidateLanes) {
+        let nearest = -Infinity;
+        for (const o of obstacles) {
+          if (!o.jumpable && o.lane === l && o.z - o.halfZ < officerZ + 0.75) {
+            nearest = Math.max(nearest, o.z + o.halfZ);
+          }
+        }
+        if (nearest < farthestFront) {
+          farthestFront = nearest;
+          bestLane = l;
+        }
+      }
+      officerLane = bestLane;
+    }
+
+    const targetOffX = officerLane === lane ? playerX : officerLane * LANE_WIDTH;
+    const prevX = officerX;
+    officerX += (targetOffX - officerX) * Math.min(1, dt * 13);
+
+    // Hard lateral anti-penetration guard against tall vehicles overlapping officerZ
+    for (const o of obstacles) {
+      if (!o.jumpable && o.z - o.halfZ - 0.55 < officerZ && o.z + o.halfZ + 0.55 > officerZ) {
+        const obsX = o.lane * LANE_WIDTH;
+        const minSep = 1.38;
+        if (Math.abs(officerX - obsX) < minSep) {
+          const dir =
+            o.lane === -1
+              ? 1
+              : o.lane === 1
+                ? -1
+                : officerLane !== o.lane
+                  ? Math.sign(officerLane - o.lane)
+                  : Math.sign(officerX - obsX || (lane >= 0 ? 1 : -1));
+          officerX = obsX + dir * minSep;
+        }
+      }
+    }
+
+    // Strictly clamp inside road curbs so officer never climbs onto sidewalks
+    const maxOffX = ROAD_HALF_WIDTH - 0.65;
+    officerX = Math.max(-maxOffX, Math.min(maxOffX, officerX));
+
+    // Subtle banking when switching lanes
+    const offLean = Math.max(
+      -0.22,
+      Math.min(0.22, (-(officerX - prevX) / Math.max(dt, 0.001)) * 0.025)
+    );
+    officer.root.rotation.z = -offLean * 0.5;
+
+    // Auto-jump over approaching jumpable obstacles (barriers, bikes) in the officer's path
+    const lowThreat = obstacles.some(
+      (o) =>
+        o.jumpable &&
+        Math.abs(o.lane * LANE_WIDTH - officerX) < 1.18 &&
+        o.z + o.halfZ > officerZ - lowLookahead &&
+        o.z - o.halfZ < officerZ + 0.55
+    );
+    if (lowThreat && !officerIsJumping && officerY <= 0.02) {
+      officerIsJumping = true;
+      officerVelY = 12.6;
+    }
+
+    if (officerIsJumping || officerY > 0) {
+      officerVelY -= 31 * dt;
+      officerY += officerVelY * dt;
+      if (officerY <= 0) {
+        officerY = 0;
+        officerVelY = 0;
+        officerIsJumping = false;
+      }
+    }
+
+    // Guaranteed vertical clearance floor while directly over a jumpable obstacle
+    for (const o of obstacles) {
+      if (
+        o.jumpable &&
+        o.z - o.halfZ - 0.35 < officerZ &&
+        o.z + o.halfZ + 0.35 > officerZ &&
+        Math.abs(o.lane * LANE_WIDTH - officerX) < 1.12
+      ) {
+        if (officerY < o.height + 0.08) {
+          officerY = o.height + 0.08;
+          if (officerVelY < 0) officerVelY = 0;
+        }
+      }
+    }
+  }
+
+  officer.root.position.set(officerX, officerY, officerOffsetZ);
   officer.root.scale.setScalar(1.12);
-  const dxOff = visualRunnerX - officer.root.position.x;
-  const dzOff = PLAYER_Z - officer.root.position.z;
-  const rawAngle = Math.atan2(dxOff, dzOff); // ≈ -2.6 rad (back-right) when runner is ahead-right
+  const dxOff = visualRunnerX - officerX;
+  const dzOff = PLAYER_Z - officerOffsetZ;
+  const rawAngle = Math.atan2(dxOff, dzOff);
   const offTurn = Math.max(-0.24, Math.min(0.24, Math.atan2(Math.sin(rawAngle - Math.PI), Math.cos(rawAngle - Math.PI))));
   const desiredOffYaw = Math.PI + offTurn;
   if (SHOT === 'gameplay' && shotFrame === 0) {
@@ -833,21 +982,23 @@ function update(dt: number): void {
   } else {
     officer.root.rotation.y += (desiredOffYaw - officer.root.rotation.y) * Math.min(1, dt * 8);
   }
-  officer.animate(time, 'chase');
+  officer.animate(time, officerY > 0.08 ? 'jump' : 'chase');
 
   // Ground contact-AO shadow discs
   runnerContactAO.visible = true;
   runnerContactAO.position.set(visualRunnerX, 0.015, PLAYER_Z);
   runnerContactAO.scale.setScalar(1.20 * Math.max(0.38, 1.0 - playerY * 0.22));
   officerContactAO.visible = true;
-  officerContactAO.position.set(officer.root.position.x, 0.015, officerOffsetZ);
-  officerContactAO.scale.setScalar(1.12);
+  officerContactAO.position.set(officerX, 0.015, officerOffsetZ);
+  officerContactAO.scale.setScalar(1.12 * Math.max(0.38, 1.0 - officerY * 0.22));
 
   // Clean sunlit cream footstep puffs kicking up behind Officer & Runner heels (clear of shoes!)
   dustSpawnTimer -= dt;
   if (dustSpawnTimer <= 0) {
     dustSpawnTimer = 0.085;
-    spawnDustPuff(officer.root.position.x + 0.24, 0.02, officerOffsetZ + 0.48, 0.78);
+    if (officerY < 0.08) {
+      spawnDustPuff(officerX + 0.24, 0.02, officerOffsetZ + 0.48, 0.78);
+    }
     if (playerY < 0.08 && boardTimer <= 0) {
       spawnDustPuff(visualRunnerX - 0.05, 0.02, PLAYER_Z + 0.46, 0.54);
     }

@@ -46,7 +46,7 @@ export interface OfficerRig {
   leftShin: THREE.Group;
   rightShin: THREE.Group;
   upgradeFromGLB: () => void;
-  animate: (t: number, mode: 'chase' | 'shake' | 'caught') => void;
+  animate: (t: number, mode: 'chase' | 'jump' | 'shake' | 'caught') => void;
 }
 
 function makeRoundedTorsoGeometry(
@@ -1446,7 +1446,7 @@ export function createOfficerRig(curved = true): OfficerRig {
   const leftLeg = makeOfficerLeg(-1);
   const rightLeg = makeOfficerLeg(1);
 
-  function animate(t: number, mode: 'chase' | 'shake' | 'caught'): void {
+  function animate(t: number, mode: 'chase' | 'jump' | 'shake' | 'caught'): void {
     const ph = t * 12.2 + 0.9;
     if (mode === 'shake') {
       // Concept-art Title pose: charging mid-stride toward viewer, bent fist raised, clipboard held up!
@@ -1482,6 +1482,20 @@ export function createOfficerRig(curved = true): OfficerRig {
       rightLeg.pivot.rotation.x = 0.2;
       leftLeg.shin.rotation.x = 0.3;
       rightLeg.shin.rotation.x = 0.2;
+    } else if (mode === 'jump') {
+      folder.visible = true;
+      clipboard.visible = true;
+      titleClipboard.visible = false;
+      body.position.y = 0.04;
+      body.rotation.set(0.32, 0, 0);
+      leftLeg.pivot.rotation.set(-0.88, 0, -0.06);
+      leftLeg.shin.rotation.x = 0.96;
+      rightLeg.pivot.rotation.set(0.54, 0, 0.06);
+      rightLeg.shin.rotation.x = 0.68;
+      leftArm.pivot.rotation.set(-0.85, 0, -0.44);
+      leftArm.forearm.rotation.set(-0.92, 0, 0.14);
+      rightArm.pivot.rotation.set(-0.62, 0, 0.40);
+      rightArm.forearm.rotation.set(-0.88, 0, -0.12);
     } else {
       folder.visible = true;
       clipboard.visible = true;
