@@ -427,12 +427,12 @@ export function createPickupMesh(kind: PickupKind): THREE.Group {
       emissiveIntensity: 0.24,
       side: THREE.DoubleSide,
     });
-    const sheetGeo = new THREE.PlaneGeometry(0.66, 0.84, 6, 8);
+    const sheetGeo = new THREE.PlaneGeometry(0.46, 0.60, 6, 8);
     const sPos = sheetGeo.attributes.position;
     for (let i = 0; i < sPos.count; i++) {
       const x = sPos.getX(i);
       const y = sPos.getY(i);
-      const curl = Math.sin(x * 3.8 + y * 2.4) * 0.048 + x * y * 0.24;
+      const curl = Math.sin(x * 3.8 + y * 2.4) * 0.036 + x * y * 0.18;
       sPos.setZ(i, curl);
     }
     sheetGeo.computeVertexNormals();
@@ -441,21 +441,21 @@ export function createPickupMesh(kind: PickupKind): THREE.Group {
     sheet.castShadow = false;
     g.add(sheet);
 
-    // Richer radial golden glow behind sheet
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), getDocGlowMat());
+    // Soft radial golden glow behind sheet
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.80, 0.80), getDocGlowMat());
     glow.position.z = -0.04;
     g.add(glow);
 
     // 6 crisp twinkling 4-point gold star sparkles around the document
-    const sparkleGeo = new THREE.PlaneGeometry(0.13, 0.13);
+    const sparkleGeo = new THREE.PlaneGeometry(0.095, 0.095);
     const sparkleMat = getDocSparkleMat();
     const sparkleOffsets: [number, number][] = [
-      [-0.40, 0.38],
-      [0.42, 0.34],
-      [-0.44, -0.02],
-      [0.44, -0.04],
-      [-0.34, -0.38],
-      [0.36, -0.36],
+      [-0.29, 0.27],
+      [0.30, 0.24],
+      [-0.31, -0.02],
+      [0.31, -0.03],
+      [-0.25, -0.27],
+      [0.26, -0.25],
     ];
     const sparkles: THREE.Mesh[] = [];
     for (const [sx, sy] of sparkleOffsets) {
@@ -465,7 +465,7 @@ export function createPickupMesh(kind: PickupKind): THREE.Group {
       sparkles.push(sp);
     }
     g.userData.sparkles = sparkles;
-    g.scale.setScalar(1.08);
+    g.scale.setScalar(1.0);
     return g;
   }
 

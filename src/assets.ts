@@ -32,10 +32,6 @@ function convertToCurvedToon(root: THREE.Group, curved: boolean, isBuilding = fa
       lowerName.includes('core');
     obj.castShadow = isBuilding ? !isDetailPlane && !lowerName.startsWith('st_') : true;
     obj.receiveShadow = false;
-    // Ensure ShopGlass always sits cleanly in front of GF stone base (+3.12)
-    if (isBuilding && lowerName.includes('shopglass') && obj.position.x < 3.145) {
-      obj.position.x = 3.145;
-    }
 
     const convertOne = (srcMat: THREE.Material): THREE.Material => {
       const cached = matCache.get(srcMat);

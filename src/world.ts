@@ -998,45 +998,50 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
       slot.chunk.remove(slot.procGroup);
 
       // Scaled house mesh (6.0m canonical width -> stretched cleanly along Z to 5/6/7m with zero gaps!)
+      const zScale = slot.w / 6.0;
+      const isThreeCol = key === 'House_Ochre' || key === 'House_Cream' || key === 'House_Mustard';
       const yaw = slot.side < 0 ? 0 : Math.PI;
       model.position.set(slot.x, 0, slot.z);
       model.rotation.y = yaw;
-      model.scale.set(1, 1, slot.w / 6.0);
+      model.scale.set(1, 1, zScale);
       slot.chunk.add(model);
 
-      // Non-scaled street props group sibling aligned to facade front face (+X = 3.12 in local house coords)
+      // Non-scaled street props group sibling aligned to facade front face (+X = 3.10 in local house coords)
       const props = new THREE.Group();
       props.position.set(slot.x, 0, slot.z);
       props.rotation.y = yaw;
       slot.chunk.add(props);
 
-      // Ornate wrought-iron StreetLantern clone
+      // Ornate wrought-iron StreetLantern mounted on a solid masonry pier (never over a window or awning!)
+      // 2-col houses have a 1.76m center pier at Z=0; 3-col houses have solid piers at Z=±0.94*zScale
       if (slot.forceHeroCafe || Math.abs(slot.seed) % 2 === 0 || (slot.side < 0 && Math.abs(slot.seed) % 3 === 1)) {
         const lantern = cloneBuildingModel('StreetLantern');
         if (lantern) {
-          lantern.position.set(3.12, 4.18, 0);
-          lantern.scale.setScalar(1.32);
+          const lanternZ = isThreeCol ? 0.94 * zScale : 0;
+          lantern.position.set(3.10, 4.22, lanternZ);
+          lantern.scale.setScalar(1.14);
           props.add(lantern);
         }
       }
 
-      // Fluttering Swedish flag projecting cleanly between upper floors
+      // Fluttering Swedish flag mounted on a separate solid pier (clear of windows, lanterns, and awnings!)
       if (Math.abs(slot.seed) % 4 === 1) {
+        const flagZ = isThreeCol ? -0.94 * zScale : 2.56 * zScale;
         const mount = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.24, 0.14), ironMat);
-        mount.position.set(3.12, 5.05, 0);
+        mount.position.set(3.10, 5.45, flagZ);
         props.add(mount);
 
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.034, 1.55, 8), poleWoodMat);
-        pole.position.set(3.72, 5.52, 0);
+        pole.position.set(3.70, 5.92, flagZ);
         pole.rotation.z = -0.92;
         props.add(pole);
 
         const finial = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), brassMat);
-        finial.position.set(4.32, 6.00, 0);
+        finial.position.set(4.30, 6.40, flagZ);
         props.add(finial);
 
         const flag = new THREE.Mesh(sharedFlagGeo, flagMat);
-        flag.position.set(4.12, 5.50, 0);
+        flag.position.set(4.10, 5.90, flagZ);
         flag.rotation.y = -0.35;
         flag.rotation.z = -0.22;
         flag.scale.set(0.65, 0.65, 0.65);
@@ -1045,22 +1050,22 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
         props.add(flag);
       }
 
-      // Sidewalk CafeSet clone (1.15m clear of wall, ~1.8m clear of curb!) or potted plant
+      // Sidewalk CafeSet clone (centered under shopfront, clear of ShopSill 3.42, DoorStep, and curb!)
       const wantCafe = slot.forceHeroCafe || Math.abs(slot.seed) % 3 === 1 || (slot.side < 0 && Math.abs(slot.seed) % 3 !== 0);
       if (wantCafe) {
-        const cafeZ = -1.18;
+        const cafeZ = -1.18 * zScale;
         const cafe = cloneBuildingModel('CafeSet');
         if (cafe) {
-          cafe.position.set(3.12 + 1.15, 0.24, cafeZ);
+          cafe.position.set(3.12 + 1.20, 0.24, cafeZ);
           props.add(cafe);
           const tableAO = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 2.25), propAOMat);
           tableAO.rotation.x = -Math.PI / 2;
-          tableAO.position.set(3.12 + 1.15, 0.246, cafeZ);
+          tableAO.position.set(3.12 + 1.20, 0.246, cafeZ);
           props.add(tableAO);
         }
       } else if (Math.abs(slot.seed) % 3 === 0) {
-        const potX = 3.12 + 0.72;
-        const potZ = 0;
+        const potX = 3.12 + 0.80;
+        const potZ = 0.46 * zScale;
         const potAO = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.88), propAOMat);
         potAO.rotation.x = -Math.PI / 2;
         potAO.position.set(potX, 0.246, potZ);

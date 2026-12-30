@@ -362,9 +362,40 @@ function clearEntities(): void {
 
 function addObstacle(kind: ObstacleKind, laneIdx: number, zPos: number): void {
   const { group, halfZ, height, jumpable } = createObstacleMesh(kind);
+  // Prevent waves from spawning two overlapping obstacles in the same lane
+  if (obstacles.some((o) => o.lane === laneIdx && Math.abs(o.z - zPos) < o.halfZ + halfZ + 4.5)) {
+    return;
+  }
   group.position.set(laneIdx * LANE_WIDTH, 0, zPos);
   scene.add(group);
   obstacles.push({ kind, lane: laneIdx, z: zPos, halfZ, height, jumpable, mesh: group });
+}
+
+function resolveSafePickupY(laneIdx: number, xOffset: number, yPos: number, zPos: number): number | null {
+  const x = laneIdx * LANE_WIDTH + xOffset;
+  // Floor guard: keep tilted, bobbing sheets cleanly above y=0 cobblestone road
+  let safeY = Math.max(0.56, yPos);
+
+  // Obstacle clearance guard: lift cleanly above jumpable obstacles or skip inside tall vehicles
+  for (const o of obstacles) {
+    if (Math.abs(x - o.lane * LANE_WIDTH) < 1.40 && Math.abs(zPos - o.z) < o.halfZ + 1.35) {
+      if (o.jumpable) {
+        safeY = Math.max(safeY, o.height + 0.72);
+      } else {
+        return null;
+      }
+    }
+  }
+
+  // Pickup-to-pickup overlap guard
+  for (const p of pickups) {
+    const px = p.lane * LANE_WIDTH + p.xOffset;
+    if (Math.hypot(x - px, zPos - p.z) < 1.15 && Math.abs(safeY - p.y) < 0.80) {
+      return null;
+    }
+  }
+
+  return safeY;
 }
 
 function addPickup(
@@ -379,16 +410,22 @@ function addPickup(
   rotX = 0,
   scaleMult = 1
 ): void {
+  const safeY = resolveSafePickupY(laneIdx, xOffset, yPos, zPos);
+  if (safeY === null) return;
   const mesh = createPickupMesh(kind);
   if (scaleMult !== 1) mesh.scale.multiplyScalar(scaleMult);
-  mesh.position.set(laneIdx * LANE_WIDTH + xOffset, yPos, zPos);
+  mesh.position.set(laneIdx * LANE_WIDTH + xOffset, safeY, zPos);
   mesh.rotation.set(rotX, rotY, rotZ);
   scene.add(mesh);
-  pickups.push({ kind, lane: laneIdx, xOffset, rotZ, rotY, rotX, y: yPos, z: zPos, phase, mesh });
+  pickups.push({ kind, lane: laneIdx, xOffset, rotZ, rotY, rotX, y: safeY, z: zPos, phase, mesh });
 }
 
 function spawnOpeningSpectacle(): void {
-  // Scripted opening vista so documents, barrier, yellow van, blue tram, and cargo bike all shine early!
+  // Spawn obstacles FIRST so pickups automatically clear them via resolveSafePickupY!
+  addObstacle('barrier', 0, -24);
+  addObstacle('van', 1, -38);
+  addObstacle('tram', -1, -56);
+  addObstacle('bike', 1, -68);
   // Crisp glowing sweeping arc of tax documents right dead ahead!
   for (let i = 0; i < 9; i++) {
     const t = i / 8;
@@ -396,32 +433,28 @@ function spawnOpeningSpectacle(): void {
     const yArc = 1.05 + Math.sin(t * Math.PI) * 1.15;
     addPickup('doc', laneArc, yArc, -12 - i * 3.1, i * 0.45);
   }
-  addObstacle('barrier', 0, -24);
-  addObstacle('van', 1, -38);
-  addObstacle('tram', -1, -56);
-  addObstacle('bike', 1, -68);
   addPickup('magnet', 0, 1.35, -46, 0.2);
 }
 
 function spawnConceptLayout(): void {
   // Exact travel distance over 75 frames at dt=1/60 starting speed=20 (+0.38/s) ≈ 25.3m
   const lead = 25.3;
-  // Crisp hero foreground document fluttering in open lower-center cobbles clear of barrier
-  addPickup('doc', 0, 0.50, -0.95 - lead, 0.3, -0.05, -0.26, 0.28, 0.46, 1.04);
+  // Spawn obstacles FIRST so pickup clearance guards know their exact bounds
+  addObstacle('barrier', 1, -4.6 - lead);
+  addObstacle('van', 1, -21 - lead);
+  // Crisp hero foreground document fluttering cleanly above lower-center cobbles clear of barrier
+  addPickup('doc', 0, 0.64, -1.25 - lead, 0.3, 0.10, -0.26, 0.28, 0.46, 1.0);
   // Airy curving S-ribbon of 11 spaced fluttering tax documents down open center lane
   for (let i = 0; i < 11; i++) {
     const t = i / 10;
-    const zTarget = -3.8 - t * 30.2;
+    const zTarget = -4.0 - t * 27.5;
     const curveX = 0.14 + Math.sin(t * Math.PI * 0.85) * 0.18 - t * 0.20;
-    const yArc = 0.58 + Math.sin(t * Math.PI) * 0.24;
+    const yArc = 0.70 + Math.sin(t * Math.PI) * 0.24;
     const rZ = (Math.random() - 0.5) * 0.78;
     const rY = (Math.random() - 0.5) * 0.92;
     const rX = 0.38 + Math.random() * 0.30;
     addPickup('doc', 0, yArc, zTarget - lead, i * 0.42, curveX, rZ, rY, rX);
   }
-  // Barrier large in right foreground lane, yellow van visible further down right lane
-  addObstacle('barrier', 1, -4.6 - lead);
-  addObstacle('van', 1, -21 - lead);
 }
 
 function spawnWave(): void {
@@ -443,9 +476,9 @@ function spawnWave(): void {
     addPickup('doc', freeLane, 1.08 + Math.sin((k / docCount) * Math.PI) * 0.35, baseZ + 4 - k * 2.6, k * 0.5);
   }
 
-  // Occasional Magnet power-up
+  // Occasional Magnet power-up positioned cleanly ahead of the doc trail
   if (Math.random() < 0.14) {
-    addPickup('magnet', freeLane, 1.35, baseZ - 14, 0.4);
+    addPickup('magnet', freeLane, 1.35, baseZ + 7.2, 0.4);
   }
 }
 
@@ -767,7 +800,7 @@ function update(dt: number): void {
       p.mesh.position.y += (playerY + 1.05 - p.mesh.position.y) * Math.min(1, dt * 11);
     } else {
       p.mesh.position.x = p.lane * LANE_WIDTH + p.xOffset;
-      p.mesh.position.y = p.y + Math.sin(time * 4.2 + p.phase) * 0.18;
+      p.mesh.position.y = Math.max(0.46, p.y + Math.sin(time * 4.2 + p.phase) * 0.11);
     }
     p.mesh.position.z = p.z;
     p.mesh.rotation.x = p.rotX + (p.kind === 'doc' ? Math.sin(time * 3.1 + p.phase) * 0.08 : 0);
@@ -1053,11 +1086,8 @@ function loop(ts: number): void {
       shotDone = true;
       composer.render();
       document.body.dataset.shotReady = '1';
-      requestAnimationFrame(loop);
       return;
     }
-    composer.render();
-    requestAnimationFrame(loop);
     return;
   }
   const dt = Math.min(0.05, (ts - lastTs) / 1000);
