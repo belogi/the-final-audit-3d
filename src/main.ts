@@ -631,6 +631,50 @@ function update(dt: number): void {
     return;
   }
 
+  if (
+    SHOT === 'runner_stand' ||
+    SHOT === 'runner_stand_back' ||
+    SHOT === 'officer_stand' ||
+    SHOT === 'officer_stand_back'
+  ) {
+    for (const c of world.chunks) c.visible = false;
+    world.vista.visible = false;
+    for (const cl of world.clouds) cl.visible = false;
+    scene.fog = null;
+    scene.background = new THREE.Color(0xf0f2f5);
+    if (pickups.length > 0 || obstacles.length > 0) {
+      clearEntities();
+    }
+    runnerContactAO.visible = false;
+    officerContactAO.visible = false;
+
+    if (camera.fov !== 36) {
+      camera.fov = 36;
+      camera.updateProjectionMatrix();
+    }
+    camera.position.set(0, 0.96, 3.85);
+    camera.lookAt(0, 0.94, 0);
+
+    const isRunner = SHOT === 'runner_stand' || SHOT === 'runner_stand_back';
+    const isBack = SHOT === 'runner_stand_back' || SHOT === 'officer_stand_back';
+    runner.root.visible = isRunner;
+    officer.root.visible = !isRunner;
+    if (isRunner) {
+      runner.root.position.set(0, 0, 0);
+      runner.root.scale.setScalar(1);
+      runner.root.rotation.set(0, isBack ? Math.PI : 0, 0);
+      runner.hoverboard.visible = false;
+      runner.magnetAura.visible = false;
+      runner.animate(0, 'stand');
+    } else {
+      officer.root.position.set(0, 0, 0);
+      officer.root.scale.setScalar(1);
+      officer.root.rotation.set(0, isBack ? Math.PI : 0, 0);
+      officer.animate(0, 'stand');
+    }
+    return;
+  }
+
   if (SHOT === 'env' || SHOT === 'env_detail') {
     world.update(dt, 4.5, time);
     world.setLaneLinesVisible(false);
@@ -1096,7 +1140,14 @@ function loop(ts: number): void {
       } else if (SHOT === 'char') {
         screen = 'character';
         syncScreens();
-      } else if (SHOT === 'env' || SHOT === 'env_detail') {
+      } else if (
+        SHOT === 'env' ||
+        SHOT === 'env_detail' ||
+        SHOT === 'runner_stand' ||
+        SHOT === 'runner_stand_back' ||
+        SHOT === 'officer_stand' ||
+        SHOT === 'officer_stand_back'
+      ) {
         titleScreen.classList.add('hidden');
         charScreen.classList.add('hidden');
         hudScreen.classList.add('hidden');

@@ -1,10 +1,28 @@
-export type ShotMode = 'title' | 'gameplay' | 'char' | 'env' | 'env_detail' | null;
+export type ShotMode =
+  | 'title'
+  | 'gameplay'
+  | 'char'
+  | 'env'
+  | 'env_detail'
+  | 'runner_stand'
+  | 'runner_stand_back'
+  | 'officer_stand'
+  | 'officer_stand_back'
+  | null;
 
+const VALID_SHOTS = new Set([
+  'title',
+  'gameplay',
+  'char',
+  'env',
+  'env_detail',
+  'runner_stand',
+  'runner_stand_back',
+  'officer_stand',
+  'officer_stand_back',
+]);
 const raw = new URLSearchParams(window.location.search).get('shot');
-export const SHOT: ShotMode =
-  raw === 'title' || raw === 'gameplay' || raw === 'char' || raw === 'env' || raw === 'env_detail'
-    ? raw
-    : null;
+export const SHOT: ShotMode = raw && VALID_SHOTS.has(raw) ? (raw as ShotMode) : null;
 
 if (SHOT) {
   let state = 1234567 >>> 0;

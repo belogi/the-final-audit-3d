@@ -33,7 +33,7 @@ export interface RunnerRig {
   magnetAura: THREE.Group;
   applyConfig: (cfg: CharacterConfig) => void;
   upgradeFromGLB: () => void;
-  animate: (t: number, mode: 'run' | 'jump' | 'slide' | 'idle' | 'hero' | 'heroLunge', speedFactor?: number) => void;
+  animate: (t: number, mode: 'run' | 'jump' | 'slide' | 'idle' | 'hero' | 'heroLunge' | 'stand', speedFactor?: number) => void;
 }
 
 export interface OfficerRig {
@@ -46,7 +46,7 @@ export interface OfficerRig {
   leftShin: THREE.Group;
   rightShin: THREE.Group;
   upgradeFromGLB: () => void;
-  animate: (t: number, mode: 'chase' | 'jump' | 'shake' | 'caught') => void;
+  animate: (t: number, mode: 'chase' | 'jump' | 'shake' | 'caught' | 'stand') => void;
 }
 
 function makeRoundedTorsoGeometry(
@@ -949,7 +949,7 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
 
   function animate(
     t: number,
-    mode: 'run' | 'jump' | 'slide' | 'idle' | 'hero' | 'heroLunge',
+    mode: 'run' | 'jump' | 'slide' | 'idle' | 'hero' | 'heroLunge' | 'stand',
     speedFactor = 1
   ): void {
     const ph = t * 11.5 * speedFactor;
@@ -957,8 +957,22 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     // Reset baseline
     body.rotation.set(0, 0, 0);
     body.scale.set(1, 1, 1);
+    briefcase.visible = mode !== 'stand';
 
-    if (mode === 'heroLunge') {
+    if (mode === 'stand') {
+      body.position.y = 0;
+      head.rotation.set(0, 0, 0);
+      leftArm.pivot.rotation.set(0, 0, -0.22);
+      leftArm.forearm.rotation.set(0, 0, 0);
+      rightArm.pivot.rotation.set(0, 0, 0.22);
+      rightArm.forearm.rotation.set(0, 0, 0);
+      leftLeg.pivot.rotation.set(0, 0, -0.04);
+      rightLeg.pivot.rotation.set(0, 0, 0.04);
+      leftLeg.shin.rotation.x = 0;
+      rightLeg.shin.rotation.x = 0;
+      tieTail.visible = false;
+      briefcase.rotation.set(0, 0, 0);
+    } else if (mode === 'heroLunge') {
       // Dynamic concept-art Title Screen 3/4 lunge: athletic lean, bent briefcase arm, hand adjusting tie knot!
       const bob = Math.sin(t * 2.4) * 0.02;
       body.position.y = -0.05 + bob;
@@ -1418,9 +1432,23 @@ export function createOfficerRig(curved = true): OfficerRig {
   const leftLeg = makeOfficerLeg(-1);
   const rightLeg = makeOfficerLeg(1);
 
-  function animate(t: number, mode: 'chase' | 'jump' | 'shake' | 'caught'): void {
+  function animate(t: number, mode: 'chase' | 'jump' | 'shake' | 'caught' | 'stand'): void {
     const ph = t * 12.2 + 0.9;
-    if (mode === 'shake') {
+    if (mode === 'stand') {
+      folder.visible = false;
+      clipboard.visible = false;
+      titleClipboard.visible = false;
+      body.position.y = 0;
+      body.rotation.set(0, 0, 0);
+      leftArm.pivot.rotation.set(0, 0, -0.26);
+      leftArm.forearm.rotation.set(0, 0, 0);
+      rightArm.pivot.rotation.set(0, 0, 0.26);
+      rightArm.forearm.rotation.set(0, 0, 0);
+      leftLeg.pivot.rotation.set(0, 0, -0.04);
+      rightLeg.pivot.rotation.set(0, 0, 0.04);
+      leftLeg.shin.rotation.x = 0;
+      rightLeg.shin.rotation.x = 0;
+    } else if (mode === 'shake') {
       // Concept-art Title pose: charging mid-stride toward viewer, bent fist raised, clipboard held up!
       folder.visible = false;
       clipboard.visible = false;
