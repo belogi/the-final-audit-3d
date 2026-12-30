@@ -2,16 +2,9 @@ import { SHOT } from './shot';
 import * as THREE from 'three';
 import './styles.css';
 import {
-  FACIAL_HAIRS,
-  GENDERS,
-  HAIR_COLORS,
-  HAIR_STYLES,
   LANE_WIDTH,
-  OUTFIT_COLORS,
-  OUTFIT_TYPES,
   PLAYER_Z,
   ROAD_HALF_WIDTH,
-  SKIN_COLORS,
   type ScreenMode,
 } from './types';
 import { loadSave, persistSave } from './storage';
@@ -129,7 +122,7 @@ rimLight.position.set(-12, 14, 18);
 scene.add(rimLight);
 
 const world = createGamlaStanWorld(scene);
-const runner = createRunnerRig(save.char, false);
+const runner = createRunnerRig(false);
 scene.add(runner.root);
 
 const officer = createOfficerRig(false);
@@ -293,11 +286,6 @@ function spawnDustPuff(x: number, y: number, z: number, baseScale = 1.0): void {
 let screen: ScreenMode = 'title';
 let time = 0;
 let lastTs = performance.now();
-
-let charYaw = 0;
-let charDragging = false;
-let charLastX = 0;
-let charPoseRun = false;
 
 let speed = 19;
 let score = 0;
@@ -728,40 +716,6 @@ function update(dt: number): void {
     return;
   }
 
-  if (screen === 'character') {
-    world.update(dt, 2.2, time);
-    world.setLaneLinesVisible(true);
-    const wide = window.innerWidth >= 780;
-    // Center character cleanly inside the LEFT stage area on desktop!
-    runner.root.position.set(0, 0, 0);
-    runner.root.rotation.y = charYaw;
-    runner.root.scale.setScalar(1);
-    runner.hoverboard.visible = false;
-    runner.magnetAura.visible = false;
-    runner.animate(time, charPoseRun ? 'run' : 'idle', 0.9);
-
-    officer.root.position.set(-2.4, 0, -6.5);
-    officer.root.rotation.y = 0.2;
-    officer.root.scale.setScalar(1);
-    officer.animate(time, 'shake');
-
-    runnerContactAO.visible = true;
-    runnerContactAO.position.set(0, 0.018, 0);
-    runnerContactAO.scale.setScalar(1.0);
-    officerContactAO.visible = true;
-    officerContactAO.position.set(-2.4, 0.018, -6.5);
-    officerContactAO.scale.setScalar(1.0);
-
-    if (wide) {
-      camera.position.set(0.95, 1.62, 4.35);
-      camera.lookAt(0.95, 1.02, 0);
-    } else {
-      camera.position.set(0, 1.75, 5.2);
-      camera.lookAt(0, 0.35, 0);
-    }
-    return;
-  }
-
   if (screen === 'paused' || screen === 'gameover') {
     if (screen === 'gameover') {
       officer.animate(time, 'caught');
@@ -1137,9 +1091,6 @@ function loop(ts: number): void {
       shotStarted = true;
       if (SHOT === 'gameplay') {
         startRun();
-      } else if (SHOT === 'char') {
-        screen = 'character';
-        syncScreens();
       } else if (
         SHOT === 'env' ||
         SHOT === 'env_detail' ||
@@ -1149,7 +1100,6 @@ function loop(ts: number): void {
         SHOT === 'officer_stand_back'
       ) {
         titleScreen.classList.add('hidden');
-        charScreen.classList.add('hidden');
         hudScreen.classList.add('hidden');
         modalOverlay.classList.add('hidden');
       }
@@ -1174,10 +1124,9 @@ function loop(ts: number): void {
 }
 
 // =========================================================================
-// UI SYNC, MODALS & CHARACTER SELECT
+// UI SYNC & MODALS
 // =========================================================================
 const titleScreen = document.getElementById('title-screen')!;
-const charScreen = document.getElementById('char-screen')!;
 const hudScreen = document.getElementById('game-hud')!;
 const modalOverlay = document.getElementById('modal-overlay')!;
 const modalCard = document.getElementById('modal-card')!;
@@ -1195,7 +1144,6 @@ function injectIcons(): void {
 
 function syncScreens(): void {
   titleScreen.classList.toggle('hidden', screen !== 'title');
-  charScreen.classList.toggle('hidden', screen !== 'character');
   hudScreen.classList.toggle('hidden', screen !== 'playing' && screen !== 'paused' && screen !== 'gameover');
   if (screen !== 'paused' && screen !== 'gameover') closeModal();
 
@@ -1207,11 +1155,6 @@ function syncScreens(): void {
     clearEntities();
     runner.root.visible = true;
     officer.root.visible = true;
-  } else if (screen === 'character') {
-    clearEntities();
-    runner.root.visible = true;
-    officer.root.visible = true;
-    renderCharacterControls();
   }
 }
 
@@ -1245,14 +1188,10 @@ function showPauseModal(): void {
     <p class="modal-sub">Skatteverket is catching their breath...</p>
     <div class="modal-actions">
       <button id="m-resume" class="play-cta compact" type="button">▶ RESUME</button>
-      <div class="modal-row">
-        <button id="m-char" class="opt-btn" type="button">Character</button>
-        <button id="m-menu" class="opt-btn" type="button">Main Menu</button>
-      </div>
+      <button id="m-menu" class="opt-btn" type="button">Main Menu</button>
     </div>
   `);
   document.getElementById('m-resume')!.onclick = togglePause;
-  document.getElementById('m-char')!.onclick = () => { closeModal(); screen = 'character'; syncScreens(); };
   document.getElementById('m-menu')!.onclick = () => { closeModal(); screen = 'title'; syncScreens(); };
 }
 
@@ -1272,14 +1211,10 @@ function showGameOverModal(finalScore: number, newBest: boolean): void {
     </div>
     <div class="modal-actions">
       <button id="m-retry" class="play-cta compact" type="button">▶ PLAY AGAIN</button>
-      <div class="modal-row">
-        <button id="m-char" class="opt-btn" type="button">Character</button>
-        <button id="m-menu" class="opt-btn" type="button">Main Menu</button>
-      </div>
+      <button id="m-menu" class="opt-btn" type="button">Main Menu</button>
     </div>
   `);
   document.getElementById('m-retry')!.onclick = startRun;
-  document.getElementById('m-char')!.onclick = () => { closeModal(); screen = 'character'; syncScreens(); };
   document.getElementById('m-menu')!.onclick = () => { closeModal(); screen = 'title'; syncScreens(); };
 }
 
@@ -1327,134 +1262,10 @@ function showLeaderboardModal(): void {
   document.getElementById('m-close')!.onclick = closeModal;
 }
 
-function renderCharacterControls(): void {
-  const c = save.char;
-  const oc = OUTFIT_COLORS.find((x) => x.id === c.outfitColor) ?? OUTFIT_COLORS[0];
-  const sk = SKIN_COLORS.find((x) => x.id === c.skin) ?? SKIN_COLORS[1];
-  const hc = HAIR_COLORS.find((x) => x.id === c.hairColor) ?? HAIR_COLORS[0];
-  const typeLabel = c.outfitType === 'dress' ? 'Dress' : 'Suit';
-
-  document.getElementById('char-summary-badge')!.textContent = `${oc.name} ${typeLabel}`;
-  document.getElementById('outfit-color-heading')!.textContent = `${typeLabel} Colour`;
-  document.getElementById('outfit-color-name')!.textContent = oc.name;
-  document.getElementById('skin-color-name')!.textContent = sk.name;
-  document.getElementById('hair-color-name')!.textContent = hc.name;
-
-  document.getElementById('gender-options')!.innerHTML = GENDERS.map((g) =>
-    `<button class="opt-btn ${c.gender === g.id ? 'active' : ''}" data-gender="${g.id}" type="button">${g.label}</button>`
-  ).join('');
-  document.querySelectorAll<HTMLElement>('[data-gender]').forEach((el) => {
-    el.onclick = () => {
-      sfx.click();
-      c.gender = el.dataset.gender as typeof c.gender;
-      if (c.gender === 'female' && c.facialHair !== 'none') c.facialHair = 'none';
-      runner.applyConfig(c);
-      persistSave(save);
-      renderCharacterControls();
-    };
-  });
-
-  document.getElementById('outfit-type-options')!.innerHTML = OUTFIT_TYPES.map((o) =>
-    `<button class="opt-btn ${c.outfitType === o.id ? 'active' : ''}" data-outfit="${o.id}" type="button">${o.label}</button>`
-  ).join('');
-  document.querySelectorAll<HTMLElement>('[data-outfit]').forEach((el) => {
-    el.onclick = () => {
-      sfx.click();
-      c.outfitType = el.dataset.outfit as typeof c.outfitType;
-      runner.applyConfig(c);
-      persistSave(save);
-      renderCharacterControls();
-    };
-  });
-
-  document.getElementById('outfit-color-options')!.innerHTML = OUTFIT_COLORS.map((col) =>
-    `<button class="swatch-btn ${c.outfitColor === col.id ? 'active' : ''}" style="background:${col.main};" title="${col.name}" data-ocolor="${col.id}" type="button"></button>`
-  ).join('');
-  document.querySelectorAll<HTMLElement>('[data-ocolor]').forEach((el) => {
-    el.onclick = () => {
-      sfx.click();
-      c.outfitColor = el.dataset.ocolor!;
-      runner.applyConfig(c);
-      persistSave(save);
-      renderCharacterControls();
-    };
-  });
-
-  document.getElementById('skin-color-options')!.innerHTML = SKIN_COLORS.map((s) =>
-    `<button class="swatch-btn round ${c.skin === s.id ? 'active' : ''}" style="background:${s.base};" title="${s.name}" data-skin="${s.id}" type="button"></button>`
-  ).join('');
-  document.querySelectorAll<HTMLElement>('[data-skin]').forEach((el) => {
-    el.onclick = () => {
-      sfx.click();
-      c.skin = el.dataset.skin!;
-      runner.applyConfig(c);
-      persistSave(save);
-      renderCharacterControls();
-    };
-  });
-
-  document.getElementById('hair-style-options')!.innerHTML = HAIR_STYLES.map((hs) =>
-    `<button class="opt-btn ${c.hairStyle === hs.id ? 'active' : ''}" data-hstyle="${hs.id}" type="button">${hs.label}</button>`
-  ).join('');
-  document.querySelectorAll<HTMLElement>('[data-hstyle]').forEach((el) => {
-    el.onclick = () => {
-      sfx.click();
-      c.hairStyle = el.dataset.hstyle as typeof c.hairStyle;
-      runner.applyConfig(c);
-      persistSave(save);
-      renderCharacterControls();
-    };
-  });
-
-  document.getElementById('hair-color-options')!.innerHTML = HAIR_COLORS.map((h) =>
-    `<button class="swatch-btn round ${c.hairColor === h.id ? 'active' : ''}" style="background:${h.color};" title="${h.name}" data-hcolor="${h.id}" type="button"></button>`
-  ).join('');
-  document.querySelectorAll<HTMLElement>('[data-hcolor]').forEach((el) => {
-    el.onclick = () => {
-      sfx.click();
-      c.hairColor = el.dataset.hcolor!;
-      runner.applyConfig(c);
-      persistSave(save);
-      renderCharacterControls();
-    };
-  });
-
-  document.getElementById('facial-hair-options')!.innerHTML = FACIAL_HAIRS.map((fh) =>
-    `<button class="opt-btn ${c.facialHair === fh.id ? 'active' : ''}" data-fhair="${fh.id}" type="button">${fh.label}</button>`
-  ).join('');
-  document.querySelectorAll<HTMLElement>('[data-fhair]').forEach((el) => {
-    el.onclick = () => {
-      sfx.click();
-      c.facialHair = el.dataset.fhair as typeof c.facialHair;
-      if (c.facialHair !== 'none' && Math.abs(charYaw) > 1.2) {
-        charYaw = 0;
-        syncViewSegs();
-      }
-      runner.applyConfig(c);
-      persistSave(save);
-      renderCharacterControls();
-    };
-  });
-}
-
-function syncViewSegs(): void {
-  const f = document.getElementById('view-front-btn')!;
-  const q = document.getElementById('view-quarter-btn')!;
-  const b = document.getElementById('view-back-btn')!;
-  const p = document.getElementById('pose-run-btn')!;
-  f.classList.toggle('active', Math.abs(charYaw) < 0.2);
-  q.classList.toggle('active', Math.abs(charYaw - 0.55) < 0.25);
-  b.classList.toggle('active', Math.abs(Math.abs(charYaw) - Math.PI) < 0.4);
-  p.classList.toggle('active', charPoseRun);
-}
-
 // =========================================================================
 // WIRE EVENTS & INPUTS
 // =========================================================================
 document.getElementById('play-btn')!.onclick = startRun;
-document.getElementById('char-play-btn')!.onclick = startRun;
-document.getElementById('open-char-btn')!.onclick = () => { sfx.click(); screen = 'character'; charYaw = 0; syncScreens(); syncViewSegs(); };
-document.getElementById('char-back-btn')!.onclick = () => { sfx.click(); screen = 'title'; syncScreens(); };
 document.getElementById('open-boosts-btn')!.onclick = () => { sfx.click(); showBoostsModal(); };
 document.getElementById('settings-btn-title')!.onclick = () => { sfx.click(); showBoostsModal(); };
 document.getElementById('open-leader-btn')!.onclick = () => { sfx.click(); showLeaderboardModal(); };
@@ -1469,26 +1280,6 @@ function toggleMute(): void {
 }
 document.getElementById('mute-btn-title')!.onclick = toggleMute;
 document.getElementById('mute-btn-game')!.onclick = toggleMute;
-
-document.getElementById('view-front-btn')!.onclick = () => { charYaw = 0; syncViewSegs(); };
-document.getElementById('view-quarter-btn')!.onclick = () => { charYaw = 0.72; syncViewSegs(); };
-document.getElementById('view-back-btn')!.onclick = () => { charYaw = Math.PI; syncViewSegs(); };
-document.getElementById('pose-run-btn')!.onclick = () => { charPoseRun = !charPoseRun; syncViewSegs(); };
-
-document.getElementById('char-random-btn')!.onclick = () => {
-  sfx.click();
-  const pick = <T extends { id: string }>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)].id;
-  save.char.gender = pick(GENDERS) as typeof save.char.gender;
-  save.char.outfitType = pick(OUTFIT_TYPES) as typeof save.char.outfitType;
-  save.char.outfitColor = pick(OUTFIT_COLORS);
-  save.char.skin = pick(SKIN_COLORS);
-  save.char.hairStyle = pick(HAIR_STYLES) as typeof save.char.hairStyle;
-  save.char.hairColor = pick(HAIR_COLORS);
-  save.char.facialHair = save.char.gender === 'female' ? 'none' : (pick(FACIAL_HAIRS) as typeof save.char.facialHair);
-  runner.applyConfig(save.char);
-  persistSave(save);
-  renderCharacterControls();
-};
 
 // Keyboard controls
 window.addEventListener('keydown', (e) => {
@@ -1507,25 +1298,14 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-// Pointer drag to orbit in Character Select + Touch swipes in Gameplay
+// Touch swipes in Gameplay
 let touchStart: { x: number; y: number } | null = null;
 canvas.addEventListener('pointerdown', (e) => {
-  if (screen === 'character') {
-    charDragging = true;
-    charLastX = e.clientX;
-  } else if (screen === 'playing') {
+  if (screen === 'playing') {
     touchStart = { x: e.clientX, y: e.clientY };
   }
 });
-window.addEventListener('pointermove', (e) => {
-  if (screen === 'character' && charDragging) {
-    charYaw += (e.clientX - charLastX) * 0.014;
-    charLastX = e.clientX;
-    syncViewSegs();
-  }
-});
 window.addEventListener('pointerup', (e) => {
-  charDragging = false;
   if (screen === 'playing' && touchStart) {
     const dx = e.clientX - touchStart.x;
     const dy = e.clientY - touchStart.y;

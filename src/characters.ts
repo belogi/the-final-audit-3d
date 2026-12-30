@@ -1,11 +1,5 @@
 import * as THREE from 'three';
 import {
-  type CharacterConfig,
-  OUTFIT_COLORS,
-  SKIN_COLORS,
-  HAIR_COLORS,
-} from './types';
-import {
   addOutline,
   createClipboardTexture,
   createSkatteverketBackTexture,
@@ -18,7 +12,6 @@ export interface RunnerRig {
   body: THREE.Group;
   head: THREE.Group;
   hairGroup: THREE.Group;
-  facialHairGroup: THREE.Group;
   tieTail: THREE.Mesh;
   leftArmPivot: THREE.Group;
   rightArmPivot: THREE.Group;
@@ -31,7 +24,6 @@ export interface RunnerRig {
   briefcase: THREE.Group;
   hoverboard: THREE.Group;
   magnetAura: THREE.Group;
-  applyConfig: (cfg: CharacterConfig) => void;
   upgradeFromGLB: () => void;
   animate: (t: number, mode: 'run' | 'jump' | 'slide' | 'idle' | 'hero' | 'heroLunge' | 'stand', speedFactor?: number) => void;
 }
@@ -67,20 +59,6 @@ function makeRoundedTorsoGeometry(
   ];
   const geo = new THREE.LatheGeometry(pts, 18);
   geo.scale(1, 1, scaleZ);
-  geo.computeVertexNormals();
-  return geo;
-}
-
-function makeDressSkirtGeometry(topR: number, botR: number, height: number): THREE.BufferGeometry {
-  const pts = [
-    new THREE.Vector2(0.001, 0),
-    new THREE.Vector2(botR, height * 0.04),
-    new THREE.Vector2(botR * 0.94, height * 0.35),
-    new THREE.Vector2(topR * 1.15, height * 0.78),
-    new THREE.Vector2(topR, height),
-  ];
-  const geo = new THREE.LatheGeometry(pts, 20);
-  geo.scale(1, 1, 0.82);
   geo.computeVertexNormals();
   return geo;
 }
@@ -216,12 +194,12 @@ function makeSneaker(upperColor: number, curved: boolean): THREE.Group {
   return g;
 }
 
-export function createRunnerRig(initialCfg: CharacterConfig, curved = true): RunnerRig {
+export function createRunnerRig(curved = true): RunnerRig {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
 
-  // Materials swapped live by applyConfig
+  // Default runner materials (classic navy suit, fair skin, Nordic blonde hair)
   const outfitMat = makeToon({ color: 0x1e355e, curved });
   const outfitDarkMat = makeToon({ color: 0x12223d, curved });
   const accentMat = makeToon({ color: 0xd62839, curved });
@@ -258,15 +236,7 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     mat_gold: goldMat,
   };
 
-  let currentCfg: CharacterConfig = { ...initialCfg };
-  let isSculptedGLB = false;
-  let glbSuitTorso: THREE.Group | null = null;
-  let glbDressTorso: THREE.Group | null = null;
   let glbTieTail: THREE.Group | null = null;
-  const glbLowerSleeves: THREE.Mesh[] = [];
-  const glbCuffs: THREE.Object3D[] = [];
-  const glbLegMeshes: THREE.Mesh[] = [];
-  const glbTrouserHems: THREE.Object3D[] = [];
 
   // Hoverboard & Magnet Aura attached near root
   const hoverboard = makeHoverboard(curved);
@@ -282,6 +252,7 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
   // === TORSO GROUP ===
   const torsoGroup = new THREE.Group();
   torsoGroup.position.y = 0.78;
+  torsoGroup.scale.set(1.03, 1.0, 1.0);
   body.add(torsoGroup);
 
   const suitTorso = new THREE.Mesh(makeRoundedTorsoGeometry(0.24, 0.20, 0.195, 0.56, 0.68), outfitMat);
@@ -289,18 +260,11 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
   addOutline(suitTorso, 1.045, curved);
   torsoGroup.add(suitTorso);
 
-  // Suit hem/skirt flap below belt
+  // Suit hem flap below belt
   const suitHem = new THREE.Mesh(makeRoundedTorsoGeometry(0.198, 0.208, 0.215, 0.14, 0.68), outfitMat);
   suitHem.position.y = -0.09;
   addOutline(suitHem, 1.045, curved);
   torsoGroup.add(suitHem);
-
-  // Dress skirt (toggled when outfitType === 'dress')
-  const dressSkirt = new THREE.Mesh(makeDressSkirtGeometry(0.195, 0.31, 0.44), outfitMat);
-  dressSkirt.position.y = -0.34;
-  dressSkirt.castShadow = true;
-  addOutline(dressSkirt, 1.045, curved);
-  torsoGroup.add(dressSkirt);
 
   // Crisp belt / dress waist band
   const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.202, 0.202, 0.055, 18), beltMat);
@@ -410,7 +374,6 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
 
   const faceBaseGroup = new THREE.Group();
   head.add(faceBaseGroup);
-  let activeLashesGroup: THREE.Object3D | null = null;
 
   // Expressive Subway Surfers stylized head sphere (procedural fallback until Blender GLB upgrades it)
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.215, 20, 16), skinMat);
@@ -435,9 +398,6 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
 
   // Eyes with white sclera, pupils & highlights
   const scleraMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const lashesGroup = new THREE.Group();
-  faceBaseGroup.add(lashesGroup);
-  activeLashesGroup = lashesGroup;
   for (const sx of [-0.078, 0.078]) {
     const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 10), scleraMat);
     sclera.position.set(sx, 0.035, 0.178);
@@ -457,11 +417,6 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     brow.rotation.z = Math.PI / 2;
     brow.position.set(sx, 0.095, 0.19);
     faceBaseGroup.add(brow);
-
-    const lash = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.009, 0.012), eyeMat);
-    lash.position.set(sx + (sx > 0 ? 0.024 : -0.024), 0.065, 0.2);
-    lash.rotation.z = sx > 0 ? 0.4 : -0.4;
-    lashesGroup.add(lash);
   }
 
   // Confident smile arc
@@ -473,11 +428,9 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
   smile.position.set(0, -0.072, 0.188);
   faceBaseGroup.add(smile);
 
-  // Modular hair & facial hair containers
+  // Default hair container
   const hairGroup = new THREE.Group();
   head.add(hairGroup);
-  const facialHairGroup = new THREE.Group();
-  head.add(facialHairGroup);
 
   // === ARMS (Rounded Capsule upper + forearm + white cuff + hand!) ===
   function makeArm(side: number): { pivot: THREE.Group; forearm: THREE.Group; shoulder: THREE.Mesh; upper: THREE.Mesh; sleeve: THREE.Mesh; cuff: THREE.Mesh; handSlot: THREE.Group } {
@@ -567,218 +520,58 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
   const leftLeg = makeLeg(-1);
   const rightLeg = makeLeg(1);
 
-  // === HAIR & FACIAL HAIR BUILDERS ===
-  function rebuildHair(cfg: CharacterConfig): void {
+  // === DEFAULT BLONDE QUIFF HAIR ===
+  function buildDefaultHair(): void {
     hairGroup.clear();
-    const hs = cfg.hairStyle;
-
-    const sculptedHair = cloneCharacterPart(`RunnerHair_${hs}`, runnerMatBindings, 1.032, curved, addOutline);
+    const sculptedHair = cloneCharacterPart('RunnerHair_quiff', runnerMatBindings, 1.032, curved, addOutline);
     if (sculptedHair) {
       hairGroup.add(sculptedHair);
       return;
     }
 
-    if (hs === 'buzz') {
-      const cap = new THREE.Mesh(
-        new THREE.SphereGeometry(0.222, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.45),
-        hairMat
-      );
-      cap.position.set(0, 0.025, -0.02);
-      cap.rotation.x = -0.24;
-      addOutline(cap, 1.045, curved);
-      hairGroup.add(cap);
-    } else if (hs === 'quiff') {
-      // Clean cropped back & crown keeping forehead, brows & eyes completely clear!
-      const cap = new THREE.Mesh(
-        new THREE.SphereGeometry(0.226, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.46),
-        hairMat
-      );
-      cap.position.set(0, 0.03, -0.025);
-      cap.rotation.x = -0.28;
-      addOutline(cap, 1.045, curved);
-      hairGroup.add(cap);
+    // Procedural fallback until Blender GLB loads
+    const cap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.226, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.46),
+      hairMat
+    );
+    cap.position.set(0, 0.03, -0.025);
+    cap.rotation.x = -0.28;
+    addOutline(cap, 1.045, curved);
+    hairGroup.add(cap);
 
-      // Asymmetric swept quiff lifted & tilted back cleanly
-      const lock1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.086, 0.17, 8, 14), hairMat);
-      lock1.rotation.set(-0.38, 0.22, Math.PI / 2.2);
-      lock1.position.set(0.01, 0.25, 0.055);
-      addOutline(lock1, 1.06, curved);
-      hairGroup.add(lock1);
+    const lock1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.086, 0.17, 8, 14), hairMat);
+    lock1.rotation.set(-0.38, 0.22, Math.PI / 2.2);
+    lock1.position.set(0.01, 0.25, 0.055);
+    addOutline(lock1, 1.06, curved);
+    hairGroup.add(lock1);
 
-      const lock2 = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 12), hairMat);
-      lock2.scale.set(1.12, 0.92, 1.08);
-      lock2.rotation.x = -0.35;
-      lock2.position.set(-0.035, 0.265, 0.095);
-      addOutline(lock2, 1.06, curved);
-      hairGroup.add(lock2);
+    const lock2 = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 12), hairMat);
+    lock2.scale.set(1.12, 0.92, 1.08);
+    lock2.rotation.x = -0.35;
+    lock2.position.set(-0.035, 0.265, 0.095);
+    addOutline(lock2, 1.06, curved);
+    hairGroup.add(lock2);
 
-      const sideLock = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), hairDarkMat);
-      sideLock.scale.set(1.05, 0.7, 1.25);
-      sideLock.position.set(0.115, 0.185, 0.045);
-      hairGroup.add(sideLock);
-    } else if (hs === 'slicked') {
-      const dome = new THREE.Mesh(
-        new THREE.SphereGeometry(0.228, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.47),
-        hairMat
-      );
-      dome.scale.set(0.98, 1.04, 1.06);
-      dome.position.set(0, 0.03, -0.032);
-      dome.rotation.x = -0.32;
-      addOutline(dome, 1.045, curved);
-      hairGroup.add(dome);
-    } else if (hs === 'bob') {
-      const top = new THREE.Mesh(
-        new THREE.SphereGeometry(0.23, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.46),
-        hairMat
-      );
-      top.position.set(0, 0.032, -0.025);
-      top.rotation.x = -0.26;
-      addOutline(top, 1.045, curved);
-      hairGroup.add(top);
-
-      for (const sx of [-0.195, 0.195]) {
-        const side = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.22, 8, 12), hairMat);
-        side.position.set(sx, -0.045, -0.045);
-        side.rotation.z = sx > 0 ? -0.08 : 0.08;
-        addOutline(side, 1.06, curved);
-        hairGroup.add(side);
-      }
-      const back = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.235, 0.26, 16, 1, false, Math.PI * 0.55, Math.PI * 0.9), hairMat);
-      back.position.set(0, -0.055, -0.03);
-      addOutline(back, 1.05, curved);
-      hairGroup.add(back);
-    } else if (hs === 'ponytail') {
-      const cap = new THREE.Mesh(
-        new THREE.SphereGeometry(0.228, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.47),
-        hairMat
-      );
-      cap.position.set(0, 0.032, -0.028);
-      cap.rotation.x = -0.28;
-      addOutline(cap, 1.045, curved);
-      hairGroup.add(cap);
-
-      // Soft side-swept bangs so Ponytail frames the face nicely from Front/3-4!
-      const bang = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.16, 6, 10), hairMat);
-      bang.rotation.z = Math.PI / 2 - 0.22;
-      bang.position.set(0.035, 0.165, 0.125);
-      addOutline(bang, 1.06, curved);
-      hairGroup.add(bang);
-
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.024, 8, 14), accentMat);
-      band.position.set(0, 0.10, -0.22);
-      hairGroup.add(band);
-
-      const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.078, 0.26, 8, 12), hairMat);
-      tail.position.set(0.02, -0.03, -0.30);
-      tail.rotation.x = 0.46;
-      tail.name = 'ponytail';
-      addOutline(tail, 1.06, curved);
-      hairGroup.add(tail);
-    } else if (hs === 'curly') {
-      const offsets: [number, number, number, number][] = [
-        [0, 0.20, 0.0, 0.125],
-        [-0.125, 0.16, 0.01, 0.102],
-        [0.125, 0.16, 0.01, 0.102],
-        [-0.175, 0.06, -0.05, 0.095],
-        [0.175, 0.06, -0.05, 0.095],
-        [0, 0.12, -0.15, 0.115],
-        [-0.11, 0.08, -0.16, 0.10],
-        [0.11, 0.08, -0.16, 0.10],
-        [0, 0.21, 0.09, 0.09],
-      ];
-      for (const [x, y, z, r] of offsets) {
-        const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), hairMat);
-        puff.position.set(x, y, z);
-        addOutline(puff, 1.055, curved);
-        hairGroup.add(puff);
-      }
-    } else if (hs === 'waves') {
-      const cap = new THREE.Mesh(
-        new THREE.SphereGeometry(0.23, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.47),
-        hairMat
-      );
-      cap.position.set(0, 0.032, -0.028);
-      cap.rotation.x = -0.28;
-      addOutline(cap, 1.045, curved);
-      hairGroup.add(cap);
-
-      const waveCurtain = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.34, 8, 16), hairMat);
-      waveCurtain.scale.set(1.22, 1, 0.56);
-      waveCurtain.position.set(0, -0.12, -0.16);
-      addOutline(waveCurtain, 1.045, curved);
-      hairGroup.add(waveCurtain);
-    }
+    const sideLock = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), hairDarkMat);
+    sideLock.scale.set(1.05, 0.7, 1.25);
+    sideLock.position.set(0.115, 0.185, 0.045);
+    hairGroup.add(sideLock);
   }
 
-  function rebuildFacialHair(cfg: CharacterConfig): void {
-    facialHairGroup.clear();
-    const fh = cfg.facialHair;
-    if (fh === 'none') return;
-
-    const sculptedFH = cloneCharacterPart(`RunnerFacial_${fh}`, runnerMatBindings, 1.04, curved, addOutline);
-    if (sculptedFH) {
-      facialHairGroup.add(sculptedFH);
-      return;
+  function upgradeFromGLB(): void {
+    const sculptedHead = cloneCharacterPart('RunnerHead', runnerMatBindings, 1.032, curved, addOutline);
+    if (sculptedHead) {
+      faceBaseGroup.clear();
+      faceBaseGroup.add(sculptedHead);
+      const lashes = sculptedHead.getObjectByName('RunnerLashes');
+      if (lashes) lashes.visible = false;
     }
 
-    if (fh === 'stubble') {
-      const stubMat = new THREE.MeshBasicMaterial({ color: hairDarkMat.color, transparent: true, opacity: 0.32 });
-      const patch = new THREE.Mesh(
-        new THREE.SphereGeometry(0.214, 16, 12, Math.PI * 0.18, Math.PI * 0.64, Math.PI * 0.58, Math.PI * 0.36),
-        stubMat
-      );
-      patch.position.set(0, -0.01, 0.015);
-      facialHairGroup.add(patch);
-    } else if (fh === 'mustache') {
-      for (const sx of [-1, 1]) {
-        const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.055, 6, 8), hairMat);
-        m.rotation.z = Math.PI / 2 + sx * 0.25;
-        m.position.set(sx * 0.042, -0.048, 0.205);
-        addOutline(m, 1.12, curved);
-        facialHairGroup.add(m);
-      }
-    } else if (fh === 'goatee') {
-      for (const sx of [-1, 1]) {
-        const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.019, 0.045, 6, 8), hairMat);
-        m.rotation.z = Math.PI / 2 + sx * 0.2;
-        m.position.set(sx * 0.036, -0.046, 0.205);
-        facialHairGroup.add(m);
-      }
-      const chin = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), hairMat);
-      chin.scale.set(0.95, 1.1, 0.65);
-      chin.position.set(0, -0.155, 0.165);
-      addOutline(chin, 1.1, curved);
-      facialHairGroup.add(chin);
-    } else if (fh === 'beard') {
-      const beard = new THREE.Mesh(new THREE.SphereGeometry(0.205, 16, 12, 0, Math.PI * 2, Math.PI * 0.46, Math.PI * 0.48), hairMat);
-      beard.scale.set(0.95, 1.0, 0.96);
-      beard.position.set(0, -0.04, 0.025);
-      addOutline(beard, 1.05, curved);
-      facialHairGroup.add(beard);
-    }
-  }
-
-  function applyConfig(cfg: CharacterConfig): void {
-    currentCfg = { ...cfg };
-    const oc = OUTFIT_COLORS.find((c) => c.id === cfg.outfitColor) ?? OUTFIT_COLORS[0];
-    const sk = SKIN_COLORS.find((c) => c.id === cfg.skin) ?? SKIN_COLORS[1];
-    const hc = HAIR_COLORS.find((c) => c.id === cfg.hairColor) ?? HAIR_COLORS[0];
-
-    outfitMat.color.set(oc.main);
-    outfitDarkMat.color.set(oc.dark);
-    accentMat.color.set(oc.accent);
-    skinMat.color.set(sk.base);
-    skinShadeMat.color.set(sk.shade);
-    hairMat.color.set(hc.color);
-    hairDarkMat.color.set(hc.dark);
-
-    const isDress = cfg.outfitType === 'dress';
-    if (glbSuitTorso && glbDressTorso) {
-      glbSuitTorso.visible = !isDress;
-      glbDressTorso.visible = isDress;
+    // Default navy suit torso (keep tieTail, head, arms attached to torsoGroup!)
+    const sSuit = cloneCharacterPart('RunnerTorsoSuit', runnerMatBindings, 1.03, curved, addOutline);
+    if (sSuit) {
       suitTorso.visible = false;
       suitHem.visible = false;
-      dressSkirt.visible = false;
       belt.visible = false;
       buckle.visible = false;
       collarRing.visible = false;
@@ -787,64 +580,7 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
       tieFrontGroup.visible = false;
       ventLine.visible = false;
       neck.visible = false;
-    } else {
-      dressSkirt.visible = isDress;
-      suitHem.visible = !isDress;
-      shirtV.visible = !isDress;
-      lapels.visible = !isDress;
-      tieFrontGroup.visible = !isDress;
-      ventLine.visible = !isDress;
-    }
-    tieTail.visible = !isDress;
-    leftArm.cuff.visible = !glbCuffs.length && !isDress;
-    rightArm.cuff.visible = !glbCuffs.length && !isDress;
-    leftArm.sleeve.material = isDress ? skinMat : outfitMat;
-    rightArm.sleeve.material = isDress ? skinMat : outfitMat;
-    leftLeg.upperMesh.material = isDress ? skinMat : outfitMat;
-    rightLeg.upperMesh.material = isDress ? skinMat : outfitMat;
-    leftLeg.shinMesh.material = isDress ? skinMat : outfitMat;
-    rightLeg.shinMesh.material = isDress ? skinMat : outfitMat;
-    leftLeg.kneeMesh.material = isDress ? skinMat : outfitMat;
-    rightLeg.kneeMesh.material = isDress ? skinMat : outfitMat;
-
-    for (const m of glbLowerSleeves) m.material = isDress ? skinMat : outfitMat;
-    for (const c of glbCuffs) c.visible = !isDress;
-    for (const m of glbLegMeshes) m.material = isDress ? skinMat : outfitMat;
-    for (const h of glbTrouserHems) h.visible = !isDress;
-
-    // Subtle shoulder / hip proportion shift by gender
-    if (cfg.gender === 'female') {
-      torsoGroup.scale.set(0.92, 1.0, 0.96);
-      if (activeLashesGroup) activeLashesGroup.visible = true;
-    } else if (cfg.gender === 'neutral') {
-      torsoGroup.scale.set(0.96, 1.0, 0.98);
-      if (activeLashesGroup) activeLashesGroup.visible = false;
-    } else {
-      torsoGroup.scale.set(1.03, 1.0, 1.0);
-      if (activeLashesGroup) activeLashesGroup.visible = false;
-    }
-
-    rebuildHair(cfg);
-    rebuildFacialHair(cfg);
-  }
-
-  function upgradeFromGLB(): void {
-    const sculptedHead = cloneCharacterPart('RunnerHead', runnerMatBindings, 1.032, curved, addOutline);
-    if (sculptedHead) {
-      faceBaseGroup.clear();
-      faceBaseGroup.add(sculptedHead);
-      activeLashesGroup = sculptedHead.getObjectByName('RunnerLashes') ?? null;
-      isSculptedGLB = true;
-    }
-
-    // Full-body Suit & Dress torsos (keep tieTail, head, arms attached to torsoGroup!)
-    const sSuit = cloneCharacterPart('RunnerTorsoSuit', runnerMatBindings, 1.03, curved, addOutline);
-    const sDress = cloneCharacterPart('RunnerTorsoDress', runnerMatBindings, 1.03, curved, addOutline);
-    if (sSuit && sDress) {
-      glbSuitTorso = sSuit;
-      glbDressTorso = sDress;
       torsoGroup.add(sSuit);
-      torsoGroup.add(sDress);
     }
 
     // Flowing sculpted curved tie ribbon
@@ -852,15 +588,12 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     if (sTie) {
       glbTieTail = sTie;
       tieTail.visible = true;
-      // Hide primitive 3-box chain meshes without removing tieTail pivot itself
       tieTail.material = new THREE.MeshToonMaterial({ visible: false });
       for (const ch of [...tieTail.children]) tieTail.remove(ch);
       tieTail.add(sTie);
     }
 
     // Upper & lower sculpted tailored sleeves
-    glbLowerSleeves.length = 0;
-    glbCuffs.length = 0;
     for (const arm of [leftArm, rightArm]) {
       const sUp = cloneCharacterPart('RunnerArmUpper', runnerMatBindings, 1.038, curved, addOutline);
       if (sUp) {
@@ -874,10 +607,6 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
       if (sLo) {
         arm.sleeve.visible = false;
         arm.cuff.visible = false;
-        sLo.traverse((o) => {
-          if (o instanceof THREE.Mesh && o.name.startsWith('R_SleeveLower')) glbLowerSleeves.push(o);
-          else if (o.name.startsWith('R_JacketCuff') || o.name.startsWith('R_ShirtCuff')) glbCuffs.push(o);
-        });
         arm.forearm.add(sLo);
       }
     }
@@ -896,26 +625,17 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
       rightArm.handSlot.add(sculptedHandR);
     }
 
-    // Sculpted tapered trousers (swapped to skin in Dress mode!)
-    glbLegMeshes.length = 0;
-    glbTrouserHems.length = 0;
+    // Sculpted tapered trousers
     for (const leg of [leftLeg, rightLeg]) {
       const sTh = cloneCharacterPart('RunnerThigh', runnerMatBindings, 1.035, curved, addOutline);
       if (sTh) {
         leg.upperMesh.visible = false;
-        sTh.traverse((o) => {
-          if (o instanceof THREE.Mesh && o.name.startsWith('R_LegMesh')) glbLegMeshes.push(o);
-        });
         leg.pivot.add(sTh);
       }
       const sSh = cloneCharacterPart('RunnerShin', runnerMatBindings, 1.035, curved, addOutline);
       if (sSh) {
         leg.shinMesh.visible = false;
         leg.kneeMesh.visible = false;
-        sSh.traverse((o) => {
-          if (o instanceof THREE.Mesh && o.name.startsWith('R_LegMesh')) glbLegMeshes.push(o);
-          else if (o.name.startsWith('R_TrouserHem')) glbTrouserHems.push(o);
-        });
         leg.shin.add(sSh);
       }
     }
@@ -941,7 +661,7 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
       briefcase.add(sculptedCase);
     }
 
-    applyConfig(currentCfg);
+    buildDefaultHair();
   }
 
   const tieSeg2Ref = tieTail.getObjectByName('tieSeg2');
@@ -1047,7 +767,7 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
       rightArm.forearm.rotation.x = -1.22;
 
       // Stream red tie ribbon cleanly tucked behind shoulder
-      tieTail.visible = currentCfg.outfitType !== 'dress';
+      tieTail.visible = true;
       if (glbTieTail) {
         tieTail.scale.set(0.88, 0.88, 0.96);
         tieTail.position.set(-0.08, 0.48, -0.12);
@@ -1100,13 +820,6 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
       rightArm.pivot.rotation.set(0.25, 0, 0.4);
     }
 
-    // Subtle ponytail bounce
-    const pony = hairGroup.getObjectByName('ponytail');
-    if (pony) {
-      pony.rotation.x = (isSculptedGLB ? 0.14 : 0.42) + Math.abs(Math.sin(ph)) * 0.22;
-      pony.rotation.z = Math.sin(ph) * 0.14;
-    }
-
     // Magnet aura spin
     if (magnetAura.visible) {
       magnetAura.rotation.y = t * 2.8;
@@ -1120,14 +833,13 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     }
   }
 
-  applyConfig(initialCfg);
+  buildDefaultHair();
 
   return {
     root,
     body,
     head,
     hairGroup,
-    facialHairGroup,
     tieTail,
     leftArmPivot: leftArm.pivot,
     rightArmPivot: rightArm.pivot,
@@ -1140,7 +852,6 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     briefcase,
     hoverboard,
     magnetAura,
-    applyConfig,
     upgradeFromGLB,
     animate,
   };

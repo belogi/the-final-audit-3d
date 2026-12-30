@@ -1,7 +1,6 @@
 export type ShotMode =
   | 'title'
   | 'gameplay'
-  | 'char'
   | 'env'
   | 'env_detail'
   | 'runner_stand'
@@ -13,7 +12,6 @@ export type ShotMode =
 const VALID_SHOTS = new Set([
   'title',
   'gameplay',
-  'char',
   'env',
   'env_detail',
   'runner_stand',

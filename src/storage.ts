@@ -8,15 +8,6 @@ export const DEFAULT_SAVE: SaveState = {
   hoverboards: 3,
   magnetLevel: 1,
   muted: false,
-  char: {
-    gender: 'male',
-    outfitType: 'suit',
-    outfitColor: 'navy',
-    skin: 'fair',
-    hairStyle: 'quiff',
-    hairColor: 'blonde',
-    facialHair: 'none',
-  },
   leaderboard: [
     { name: 'Astrid K.', score: 42180, docs: 912 },
     { name: 'Lukas S.', score: 34900, docs: 745 },
@@ -30,11 +21,11 @@ export function loadSave(): SaveState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return structuredClone(DEFAULT_SAVE);
-    const parsed = JSON.parse(raw) as Partial<SaveState>;
+    const parsed = JSON.parse(raw) as Partial<SaveState> & { char?: unknown };
+    const { char: _staleChar, ...rest } = parsed;
     return {
       ...structuredClone(DEFAULT_SAVE),
-      ...parsed,
-      char: { ...DEFAULT_SAVE.char, ...(parsed.char ?? {}) },
+      ...rest,
       leaderboard: Array.isArray(parsed.leaderboard) && parsed.leaderboard.length > 0
         ? parsed.leaderboard
         : structuredClone(DEFAULT_SAVE.leaderboard),

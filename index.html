@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>The Final Audit 3D — Gamla Stan Endless Runner</title>
-  <meta name="description" content="Outrun Skatteverket through Stockholm's Gamla Stan in The Final Audit 3D, a stylized cel-shaded Three.js endless runner with custom characters, power-ups, and tax document trails." />
+  <meta name="description" content="Outrun Skatteverket through Stockholm's Gamla Stan in The Final Audit 3D, a stylized cel-shaded Three.js endless runner with power-ups and tax document trails." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 2h9l5 5v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z' fill='%23fffdf7' stroke='%231e3a8a' stroke-width='2'/%3E%3Cpath d='M8 10h8M8 14h8M8 18h5' stroke='%23006aa7' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -46,10 +46,6 @@
         </button>
 
         <nav class="title-nav" aria-label="Game menu">
-          <button id="open-char-btn" class="nav-btn" type="button">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a6.5 6.5 0 0 1 13 0"/></svg>
-            <span>CHARACTER</span>
-          </button>
           <button id="open-boosts-btn" class="nav-btn" type="button">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>
             <span>BOOSTS</span>
@@ -65,87 +61,6 @@
           Arrows / WASD dodge · Space jump · Down slide · H hoverboard
         </div>
       </div>
-    </section>
-
-    <!-- CHARACTER SELECT OVERLAY -->
-    <section id="char-screen" class="char-screen hidden" aria-label="Character select">
-      <div class="char-stage-ui">
-        <div class="char-stage-top">
-          <button id="char-back-btn" class="nav-btn compact" type="button">← BACK</button>
-          <div class="stage-label">CHARACTER SELECT</div>
-          <button id="char-random-btn" class="nav-btn compact" type="button">Random</button>
-        </div>
-
-        <div class="char-stage-hint">Drag to rotate preview</div>
-
-        <div class="char-stage-bottom">
-          <div class="seg-group" role="group" aria-label="Preview angle and pose">
-            <button id="view-front-btn" class="seg-btn active" type="button">Front</button>
-            <button id="view-quarter-btn" class="seg-btn" type="button">3/4</button>
-            <button id="view-back-btn" class="seg-btn" type="button">Back</button>
-            <button id="pose-run-btn" class="seg-btn" type="button">Run Pose</button>
-          </div>
-          <button id="char-play-btn" class="play-cta compact" type="button">
-            <span>▶ RUN!</span>
-          </button>
-        </div>
-      </div>
-
-      <aside class="char-drawer" aria-label="Character customization options">
-        <div class="drawer-header">
-          <div>
-            <h2>Customize Runner</h2>
-            <p>Saved automatically for every run</p>
-          </div>
-          <span id="char-summary-badge" class="summary-chip">Navy Suit</span>
-        </div>
-
-        <div class="drawer-body">
-          <div class="control-block">
-            <span class="control-label">Gender</span>
-            <div id="gender-options" class="btn-grid cols-3"></div>
-          </div>
-
-          <div class="control-block">
-            <span class="control-label">Attire</span>
-            <div id="outfit-type-options" class="btn-grid cols-2"></div>
-          </div>
-
-          <div class="control-block">
-            <div class="control-head">
-              <span id="outfit-color-heading" class="control-label">Suit Colour</span>
-              <span id="outfit-color-name" class="control-value">Classic Navy</span>
-            </div>
-            <div id="outfit-color-options" class="swatch-grid cols-5"></div>
-          </div>
-
-          <div class="control-block">
-            <div class="control-head">
-              <span class="control-label">Skin Colour</span>
-              <span id="skin-color-name" class="control-value">Fair</span>
-            </div>
-            <div id="skin-color-options" class="swatch-grid cols-6"></div>
-          </div>
-
-          <div class="control-block">
-            <span class="control-label">Hair Style</span>
-            <div id="hair-style-options" class="chip-wrap"></div>
-          </div>
-
-          <div class="control-block">
-            <div class="control-head">
-              <span class="control-label">Hair Colour</span>
-              <span id="hair-color-name" class="control-value">Nordic Blonde</span>
-            </div>
-            <div id="hair-color-options" class="swatch-grid cols-7"></div>
-          </div>
-
-          <div class="control-block">
-            <span class="control-label">Facial Hair</span>
-            <div id="facial-hair-options" class="chip-wrap"></div>
-          </div>
-        </div>
-      </aside>
     </section>
 
     <!-- IN-GAME HUD -->
