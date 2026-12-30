@@ -398,21 +398,21 @@ function spawnOpeningSpectacle(): void {
 function spawnConceptLayout(): void {
   // Exact travel distance over 75 frames at dt=1/60 starting speed=20 (+0.38/s) ≈ 25.3m
   const lead = 25.3;
-  // Prominent foreground document floating low over cobbles right of runner
-  addPickup('doc', 0, 0.52, -2.0 - lead, 0.3, 1.45, -0.26, 0.24);
-  // Unbroken curving S-ribbon of 14 tilted tax documents visible clear of runner & barrier
+  // Prominent foreground document floating low in open center between runner and barrier
+  addPickup('doc', 0, 0.54, -1.2 - lead, 0.3, 0.65, -0.24, 0.22);
+  // Unbroken curving S-ribbon of 14 tilted tax documents down open center lane toward vanishing point
   for (let i = 0; i < 14; i++) {
     const t = i / 13;
-    const zTarget = -3.8 - t * 32.0;
-    const curveX = 1.20 + Math.sin(t * Math.PI * 0.9) * 0.15 - t * 0.72;
-    const yArc = 0.52 + Math.sin(t * Math.PI) * 0.24;
-    const rZ = (Math.random() - 0.5) * 0.70;
-    const rY = (Math.random() - 0.5) * 1.0;
+    const zTarget = -3.2 - t * 32.0;
+    const curveX = 0.52 + Math.sin(t * Math.PI * 0.85) * 0.20 - t * 0.36;
+    const yArc = 0.54 + Math.sin(t * Math.PI) * 0.24;
+    const rZ = (Math.random() - 0.5) * 0.68;
+    const rY = (Math.random() - 0.5) * 0.95;
     addPickup('doc', 0, yArc, zTarget - lead, i * 0.42, curveX, rZ, rY);
   }
-  // Barrier pushed back to z=-12 so doc ribbon reads cleanly in open foreground/midground
-  addObstacle('barrier', 1, -12 - lead);
-  addObstacle('van', 1, -22 - lead);
+  // Barrier large in right foreground lane, yellow van visible further down right lane
+  addObstacle('barrier', 1, -4.6 - lead);
+  addObstacle('van', 1, -21 - lead);
 }
 
 function spawnWave(): void {
@@ -497,7 +497,7 @@ function resetRun(): void {
   hitstopTimer = 0;
   runner.root.scale.setScalar(1.12);
   officer.root.scale.setScalar(1);
-  officerOffsetZ = 2.35;
+  officerOffsetZ = 1.85;
   waveTimer = 2.4;
   pickupTimer = 1.6;
   if (SHOT === 'gameplay') spawnConceptLayout();
@@ -599,25 +599,25 @@ function update(dt: number): void {
       clearEntities();
     }
 
-    // Large foreground Runner in concept hero lunge pose flanking the green PLAY button cleanly!
-    runner.root.position.set(-1.95, 0, 2.75);
-    runner.root.rotation.y = 0.22;
-    runner.root.scale.setScalar(1.26);
+    // Large foreground Runner in concept hero lunge pose flanking PLAY & CHARACTER buttons cleanly!
+    runner.root.position.set(-2.30, 0, 2.65);
+    runner.root.rotation.set(0, 0.24, 0);
+    runner.root.scale.setScalar(1.24);
     runner.hoverboard.visible = false;
     runner.jetpack.visible = false;
     runner.magnetAura.visible = false;
     runner.animate(time, 'heroLunge', 1);
 
-    officer.root.position.set(1.55, 0, -0.3);
-    officer.root.rotation.y = -0.14;
+    officer.root.position.set(1.62, 0, -0.35);
+    officer.root.rotation.set(0, -0.16, 0);
     officer.root.scale.setScalar(1.1);
     officer.animate(time, 'shake');
 
     runnerContactAO.visible = true;
-    runnerContactAO.position.set(-1.95, 0.018, 2.75);
-    runnerContactAO.scale.setScalar(1.26);
+    runnerContactAO.position.set(-2.30, 0.018, 2.65);
+    runnerContactAO.scale.setScalar(1.24);
     officerContactAO.visible = true;
-    officerContactAO.position.set(1.55, 0.018, -0.3);
+    officerContactAO.position.set(1.62, 0.018, -0.35);
     officerContactAO.scale.setScalar(1.1);
 
     camera.position.set(0, 1.92, 7.2);
@@ -836,9 +836,13 @@ function update(dt: number): void {
     }
   }
 
-  // Update Runner position, facing (-Z!), and animation
-  runner.root.position.set(playerX, playerY, PLAYER_Z);
-  runner.root.rotation.y = Math.PI; // Facing AWAY down the Gamla Stan street (-Z)!
+  // Update Runner position, facing (-Z with energetic 3/4 diagonal yaw!), and animation
+  const visualRunnerX = SHOT === 'gameplay' ? -1.22 : playerX;
+  const laneDelta = (lane * LANE_WIDTH) - playerX;
+  const laneLean = Math.max(-0.22, Math.min(0.22, -laneDelta * 0.14));
+  runner.root.position.set(visualRunnerX, playerY, PLAYER_Z);
+  runner.root.rotation.y = Math.PI - 0.28 + laneLean; // 3/4 away-right diagonal sprint toward vanishing point!
+  runner.root.rotation.z = -laneLean * 0.45;
   runner.root.scale.setScalar(1.12);
   runner.hoverboard.visible = boardTimer > 0 && jetpackTimer <= 0;
   runner.jetpack.visible = jetpackTimer > 0;
@@ -848,17 +852,26 @@ function update(dt: number): void {
   const rMode = jetpackTimer > 0 ? 'jetpack' : slideTimer > 0 ? 'slide' : isJumping ? 'jump' : 'run';
   runner.animate(time, rMode, speed / 20);
 
-  // Update Skatteverket Officer chasing cleanly in lower-left foreground!
-  const officerTargetX = playerX * 0.8 - 1.55;
+  // Update Skatteverket Officer chasing diagonally in lower-left foreground with feet fully visible!
+  const officerTargetX = visualRunnerX * 0.78 - 1.55;
   officer.root.position.x += (officerTargetX - officer.root.position.x) * Math.min(1, dt * 8);
   officer.root.position.y = jetpackTimer > 0 ? -3 : 0;
   officer.root.position.z = officerOffsetZ;
-  officer.root.rotation.y = Math.PI; // Back SKATTEVERKET text faces straight toward player!
+  const dxOff = visualRunnerX - officer.root.position.x;
+  const dzOff = PLAYER_Z - officer.root.position.z;
+  const rawAngle = Math.atan2(dxOff, dzOff); // ≈ -2.6 rad (back-right) when runner is ahead-right
+  const offTurn = Math.max(-0.42, Math.min(0.42, Math.atan2(Math.sin(rawAngle - Math.PI), Math.cos(rawAngle - Math.PI))));
+  const desiredOffYaw = Math.PI + offTurn;
+  if (SHOT === 'gameplay' && shotFrame === 0) {
+    officer.root.rotation.y = desiredOffYaw;
+  } else {
+    officer.root.rotation.y += (desiredOffYaw - officer.root.rotation.y) * Math.min(1, dt * 8);
+  }
   officer.animate(time, 'chase');
 
   // Ground contact-AO shadow discs
   runnerContactAO.visible = jetpackTimer <= 0;
-  runnerContactAO.position.set(playerX, 0.018, PLAYER_Z);
+  runnerContactAO.position.set(visualRunnerX, 0.018, PLAYER_Z);
   runnerContactAO.scale.setScalar(1.12 * Math.max(0.38, 1.0 - playerY * 0.22));
   officerContactAO.visible = jetpackTimer <= 0;
   officerContactAO.position.set(officer.root.position.x, 0.018, officerOffsetZ);
@@ -868,10 +881,10 @@ function update(dt: number): void {
   if (jetpackTimer <= 0) {
     dustSpawnTimer -= dt;
     if (dustSpawnTimer <= 0) {
-      dustSpawnTimer = 0.075;
-      spawnDustPuff(officer.root.position.x + 0.14, 0, officerOffsetZ + 0.15, 1.55);
+      dustSpawnTimer = 0.065;
+      spawnDustPuff(officer.root.position.x + 0.34, 0.08, officerOffsetZ + 0.12, 1.85);
       if (playerY < 0.08 && boardTimer <= 0) {
-        spawnDustPuff(playerX, 0, PLAYER_Z + 0.45, 0.9);
+        spawnDustPuff(visualRunnerX - 0.05, 0.04, PLAYER_Z + 0.42, 1.05);
       }
     }
   }
@@ -882,7 +895,7 @@ function update(dt: number): void {
     const prog = 1 - Math.max(0, dp.life / dp.maxLife);
     const sz = dp.baseScale * (0.75 + prog * 1.45);
     dp.mesh.scale.set(sz, sz, 1);
-    dp.mat.opacity = 0.30 * (1 - prog) * (1 - prog);
+    dp.mat.opacity = 0.42 * (1 - prog) * (1 - prog);
     if (dp.life <= 0) {
       scene.remove(dp.mesh);
       dp.mat.dispose();
@@ -897,8 +910,9 @@ function update(dt: number): void {
     camera.position.set(playerX * 0.35 + sx, playerY + 3.1 + sy, 9.6);
     camera.lookAt(playerX * 0.2 + 5.5, playerY - 0.4, -22); // tilts subtly toward Riddarfjärden water!
   } else {
-    camera.position.set(playerX * 0.4 + sx, 2.55 + playerY * 0.3 + sy, 6.2);
-    camera.lookAt(playerX * 0.3 - 0.35, 1.45 + playerY * 0.2, -14);
+    const camFollowX = visualRunnerX * 0.35;
+    camera.position.set(camFollowX + sx, 2.75 + playerY * 0.3 + sy, 7.2);
+    camera.lookAt(camFollowX * 0.85 - 0.95, 0.85 + playerY * 0.2, -14);
   }
 
   updateHud();

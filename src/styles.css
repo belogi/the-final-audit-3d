@@ -110,17 +110,17 @@ html, body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 13px 48px;
-  border-radius: 20px;
-  border: 3.5px solid #ffffff;
+  gap: 12px;
+  padding: 16px 58px;
+  border-radius: 22px;
+  border: 4px solid #ffffff;
   background: linear-gradient(180deg, var(--green-top) 0%, var(--green-mid) 58%, var(--green-bot) 100%);
   color: #ffffff;
   font-weight: 900;
-  font-size: 28px;
+  font-size: 33px;
   letter-spacing: 0.05em;
   text-shadow: 0 2px 0 rgba(10, 62, 16, 0.65);
-  box-shadow: 0 7px 0 var(--green-edge), 0 14px 28px rgba(0, 0, 0, 0.34), inset 0 2px 0 rgba(255, 255, 255, 0.58);
+  box-shadow: 0 7px 0 var(--green-edge), 0 0 26px rgba(102, 232, 82, 0.52), 0 14px 28px rgba(0, 0, 0, 0.34), inset 0 2px 0 rgba(255, 255, 255, 0.65);
   cursor: pointer;
   transition: transform 0.08s ease, box-shadow 0.08s ease;
 }
@@ -325,7 +325,8 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 9px;
+  padding-bottom: 12px;
   pointer-events: auto;
 }
 
@@ -333,15 +334,15 @@ html, body {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
+  gap: 9px;
 }
 
 .controls-hint {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   color: #ffffff;
   background: rgba(16, 36, 68, 0.72);
-  padding: 5px 13px;
+  padding: 3px 11px;
   border-radius: 999px;
   backdrop-filter: blur(4px);
 }

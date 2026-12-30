@@ -41,35 +41,37 @@ function createShopInteriorTexture(): THREE.CanvasTexture {
   c.width = 256;
   c.height = 192;
   const ctx = c.getContext('2d')!;
-  // Warm cozy café interior depth instead of flat blue sticker!
+  // Muted warm-brown café interior depth (no harsh glowing orange rectangle!)
   const bg = ctx.createLinearGradient(0, 0, 0, 192);
-  bg.addColorStop(0.0, '#4a3525');
-  bg.addColorStop(0.45, '#8c6239');
-  bg.addColorStop(1.0, '#cfa062');
+  bg.addColorStop(0.0, '#2c2620');
+  bg.addColorStop(0.45, '#544535');
+  bg.addColorStop(1.0, '#7a6349');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 256, 192);
 
-  // Subtle soft hanging pendant glow inside window
-  const glow = ctx.createRadialGradient(128, 66, 8, 128, 66, 88);
-  glow.addColorStop(0.0, 'rgba(255, 232, 168, 0.78)');
-  glow.addColorStop(0.5, 'rgba(255, 198, 112, 0.25)');
-  glow.addColorStop(1.0, 'rgba(255, 198, 112, 0)');
+  // Subtle soft pendant warmth inside upper window
+  const glow = ctx.createRadialGradient(128, 60, 6, 128, 60, 74);
+  glow.addColorStop(0.0, 'rgba(240, 214, 162, 0.34)');
+  glow.addColorStop(0.55, 'rgba(196, 158, 108, 0.12)');
+  glow.addColorStop(1.0, 'rgba(196, 158, 108, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, 256, 192);
 
-  // Faint interior window display silhouettes (shelves / pastries / counter)
-  ctx.fillStyle = 'rgba(42, 26, 16, 0.32)';
-  ctx.fillRect(0, 134, 256, 58);
-  ctx.fillRect(28, 86, 62, 48);
-  ctx.fillRect(166, 94, 58, 40);
+  // Crisp interior window display silhouettes (shelves, hanging lamps, counter)
+  ctx.fillStyle = 'rgba(26, 20, 16, 0.45)';
+  ctx.fillRect(0, 132, 256, 60);
+  ctx.fillRect(24, 84, 62, 48);
+  ctx.fillRect(168, 92, 58, 40);
+  ctx.fillRect(126, 0, 3, 48);
+  ctx.fillRect(118, 46, 19, 8);
 
-  // Crisp subtle diagonal sky reflection over warm glass
-  ctx.fillStyle = 'rgba(206, 230, 250, 0.24)';
+  // Soft cool daylight sky reflection over glass
+  ctx.fillStyle = 'rgba(196, 222, 244, 0.18)';
   ctx.beginPath();
   ctx.moveTo(22, 192);
-  ctx.lineTo(74, 192);
-  ctx.lineTo(148, 0);
-  ctx.lineTo(96, 0);
+  ctx.lineTo(70, 192);
+  ctx.lineTo(146, 0);
+  ctx.lineTo(98, 0);
   ctx.closePath();
   ctx.fill();
 
@@ -162,6 +164,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   const trimMat = makeToon({ color: 0xf6efe0 });
   const plinthMat = makeToon({ color: 0xb7ac98 });
   const shopGlassMat = makeToon({ map: createShopInteriorTexture(), color: 0xffffff });
+  const shopGlassShadedMat = makeToon({ map: shopGlassMat.map!, color: 0x8a8278 });
   const doorGlassMat = makeToon({ color: 0x7ca2c0 });
   const doorMat = makeToon({ color: 0x6b4125 });
   const doorPanelMat = makeToon({ color: 0x54321c });
@@ -448,27 +451,27 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
       hg.add(flue);
     }
 
-    // Dark grey vertical drainpipe (radius 0.09) with bottom kick bend!
+    // Dark grey vertical drainpipe (refined 0.05m radius) with bottom kick bend!
     const pipeZ = w / 2 - 0.18;
-    const pipeX = faceX - side * 0.12;
-    const drainpipe = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, h - 0.42, 8), drainpipeMat);
+    const pipeX = faceX - side * 0.08;
+    const drainpipe = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, h - 0.42, 8), drainpipeMat);
     drainpipe.position.set(pipeX, (h - 0.42) / 2 + 0.42, pipeZ);
     hg.add(drainpipe);
     // Wall clamp rings
     for (const cy of [2.5, 5.8, 9.2]) {
       if (cy < h - 0.4) {
-        const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.08, 8), ironMat);
+        const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.06, 8), ironMat);
         ring.position.set(pipeX, cy, pipeZ);
         hg.add(ring);
       }
     }
     // Bottom kick bend spout toward sidewalk
-    const kick = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.42, 8), drainpipeMat);
-    kick.position.set(pipeX - side * 0.11, 0.32, pipeZ);
-    kick.rotation.z = side * 0.62;
+    const kick = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.054, 0.36, 8), drainpipeMat);
+    kick.position.set(pipeX - side * 0.08, 0.30, pipeZ);
+    kick.rotation.z = side * 0.56;
     hg.add(kick);
 
-    // === RECESSED PANELED & GLAZED WOODEN DOOR (clearly in front of wall & frame!) ===
+    // === RECESSED PANELED & GLAZED WOODEN DOOR (refined trim & inset panels!) ===
     const doorZ = -w * 0.24;
     const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.40, 1.40), trimMat);
     doorFrame.position.set(faceX - side * 0.02, 1.24, doorZ);
@@ -479,43 +482,60 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.18, 1.12), doorMat);
     doorLeaf.position.set(faceX - side * 0.09, 1.18, doorZ);
     hg.add(doorLeaf);
-    // Lower raised wood panel
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.78), doorPanelMat);
-    panel.position.set(faceX - side * 0.14, 0.66, doorZ);
-    hg.add(panel);
-    // Upper glazed pane + cross mullions
-    const dGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.80, 0.76), doorGlassMat);
-    dGlass.position.set(faceX - side * 0.14, 1.66, doorZ);
+    // Twin lower inset wooden panels with subtle dark inner reveal
+    for (const pz of [-0.24, 0.24]) {
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.64, 0.38), doorPanelMat);
+      panel.position.set(faceX - side * 0.13, 0.68, doorZ + pz);
+      hg.add(panel);
+      const inner = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.48, 0.26), doorMat);
+      inner.position.set(faceX - side * 0.145, 0.68, doorZ + pz);
+      hg.add(inner);
+    }
+    // Upper glazed pane + thinner crisp cross mullions
+    const dGlass = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.80, 0.76), doorGlassMat);
+    dGlass.position.set(faceX - side * 0.125, 1.66, doorZ);
     hg.add(dGlass);
-    const dMullV = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.80, 0.06), trimMat);
-    dMullV.position.set(faceX - side * 0.155, 1.66, doorZ);
+    const dMullV = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.80, 0.028), trimMat);
+    dMullV.position.set(faceX - side * 0.148, 1.66, doorZ);
     hg.add(dMullV);
-    const dMullH = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.76), trimMat);
-    dMullH.position.set(faceX - side * 0.155, 1.66, doorZ);
+    const dMullH = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.028, 0.76), trimMat);
+    dMullH.position.set(faceX - side * 0.148, 1.66, doorZ);
     hg.add(dMullH);
     // Brass doorknob
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.058, 8, 8), brassMat);
-    knob.position.set(faceX - side * 0.19, 1.06, doorZ + 0.42);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), brassMat);
+    knob.position.set(faceX - side * 0.185, 1.06, doorZ + 0.42);
     hg.add(knob);
 
-    // === MULLIONED SHOP WINDOW WITH WARM INTERIOR DEPTH (in front of frame!) ===
+    // === RECESSED MULLIONED SHOP WINDOW (dimmer on shaded side, 3D trim reveal!) ===
     const shopW = Math.min(2.25, w * 0.40);
     const shopZ = w * 0.19;
-    const shopFrame = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.92, shopW + 0.30), trimMat);
-    shopFrame.position.set(faceX - side * 0.02, 1.56, shopZ);
-    hg.add(shopFrame);
-    const shopGlass = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.64, shopW), shopGlassMat);
-    shopGlass.position.set(faceX - side * 0.09, 1.56, shopZ);
+    const shopRecessMat = side > 0 ? shopGlassShadedMat : shopGlassMat;
+    // Recessed glass pane set cleanly in front of wall face
+    const shopGlass = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.66, shopW), shopRecessMat);
+    shopGlass.position.set(faceX - side * 0.05, 1.56, shopZ);
     hg.add(shopGlass);
-    // Dark wooden cross mullions + protruding sill
-    const sMulV = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.66, 0.07), doorMat);
-    sMulV.position.set(faceX - side * 0.14, 1.56, shopZ);
+    // 4-sided protruding cream trim frame surrounding the recessed window opening
+    const fBarThick = 0.14;
+    const fDepth = 0.16;
+    const fX = faceX - side * 0.08;
+    const sTop = new THREE.Mesh(new THREE.BoxGeometry(fDepth, fBarThick, shopW + fBarThick * 2), trimMat);
+    sTop.position.set(fX, 1.56 + 0.83 + fBarThick / 2, shopZ);
+    hg.add(sTop);
+    const sSideL = new THREE.Mesh(new THREE.BoxGeometry(fDepth, 1.66, fBarThick), trimMat);
+    sSideL.position.set(fX, 1.56, shopZ - shopW / 2 - fBarThick / 2);
+    hg.add(sSideL);
+    const sSideR = new THREE.Mesh(new THREE.BoxGeometry(fDepth, 1.66, fBarThick), trimMat);
+    sSideR.position.set(fX, 1.56, shopZ + shopW / 2 + fBarThick / 2);
+    hg.add(sSideR);
+    // Crisp dark thin cross mullions directly in front of glass
+    const sMulV = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.66, 0.042), ironMat);
+    sMulV.position.set(faceX - side * 0.09, 1.56, shopZ);
     hg.add(sMulV);
-    const sMulH = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, shopW), doorMat);
-    sMulH.position.set(faceX - side * 0.14, 1.88, shopZ);
+    const sMulH = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.042, shopW), ironMat);
+    sMulH.position.set(faceX - side * 0.09, 1.88, shopZ);
     hg.add(sMulH);
-    const sSill = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, shopW + 0.38), trimMat);
-    sSill.position.set(faceX - side * 0.09, 0.62, shopZ);
+    const sSill = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.13, shopW + 0.36), trimMat);
+    sSill.position.set(faceX - side * 0.11, 0.66, shopZ);
     hg.add(sSill);
 
     // === CREAM / MUTED CANVAS AWNING WITH SCALLOPED VALANCE ===
@@ -592,32 +612,40 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     } else if (wantCafe) {
       const tableX = faceX - side * 1.15;
       const tableZ = shopZ;
-      const table = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.07, 14), woodMat);
-      table.position.set(tableX, 0.90, tableZ);
-      addSoftOutline(table, 1.035);
+      const table = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.50, 0.05, 14), woodMat);
+      table.position.set(tableX, 0.88, tableZ);
+      addSoftOutline(table, 1.03);
       hg.add(table);
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.14, 0.78, 8), ironMat);
-      leg.position.set(tableX, 0.51, tableZ);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.095, 0.76, 8), ironMat);
+      leg.position.set(tableX, 0.49, tableZ);
       hg.add(leg);
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.09, 8), cupMat);
-      cup.position.set(tableX - side * 0.12, 0.98, tableZ + 0.08);
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.085, 8), cupMat);
+      cup.position.set(tableX - side * 0.12, 0.95, tableZ + 0.08);
       hg.add(cup);
 
       for (const dir of [-1, 1]) {
-        const cz = tableZ + dir * 0.78;
-        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.06, 0.46), woodMat);
-        seat.position.set(tableX, 0.56, cz);
+        const cz = tableZ + dir * 0.74;
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.42), woodMat);
+        seat.position.set(tableX, 0.55, cz);
         hg.add(seat);
-        const back = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.52, 0.46), woodMat);
-        back.rotation.y = Math.PI / 2;
-        back.position.set(tableX, 0.84, cz + dir * 0.20);
-        hg.add(back);
-        const cLegL = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.44, 6), ironMat);
-        cLegL.position.set(tableX - 0.16, 0.34, cz);
-        hg.add(cLegL);
-        const cLegR = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.44, 6), ironMat);
-        cLegR.position.set(tableX + 0.16, 0.34, cz);
-        hg.add(cLegR);
+        // Slatted bistro backrest (2 iron uprights + 3 slim wooden slats)
+        for (const ox of [-0.17, 0.17]) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.50, 6), ironMat);
+          post.position.set(tableX + ox, 0.80, cz + dir * 0.19);
+          hg.add(post);
+        }
+        for (const sy of [0.74, 0.86, 0.98]) {
+          const slat = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.055, 0.03), woodMat);
+          slat.position.set(tableX, sy, cz + dir * 0.19);
+          hg.add(slat);
+        }
+        for (const lx of [-0.16, 0.16]) {
+          for (const lz of [-0.16, 0.16]) {
+            const cLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.016, 0.44, 6), ironMat);
+            cLeg.position.set(tableX + lx, 0.33, cz + lz);
+            hg.add(cLeg);
+          }
+        }
       }
     }
 

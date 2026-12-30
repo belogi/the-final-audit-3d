@@ -406,15 +406,32 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
   ventLine.position.set(0, 0.18, -0.14);
   torsoGroup.add(ventLine);
 
-  // Flowing crimson red tie tail streaming up and back over the runner's right shoulder (-X)
-  const tieTailGeo = new THREE.ConeGeometry(0.056, 0.48, 4);
-  tieTailGeo.rotateX(-Math.PI / 2);
-  tieTailGeo.scale(1.1, 0.28, 1.0);
-  tieTailGeo.translate(0, 0, -0.24);
-  const tieTail = new THREE.Mesh(tieTailGeo, accentMat);
-  tieTail.position.set(-0.07, 0.56, -0.02);
-  tieTail.rotation.set(0.36, 0.42, -0.18);
-  addOutline(tieTail, 1.06, curved);
+  // Flowing crimson red tie tail as 3 chained ribbon segments streaming over the runner's right shoulder (-X)
+  const tieSeg1Geo = new THREE.BoxGeometry(0.068, 0.016, 0.19);
+  tieSeg1Geo.translate(0, 0, -0.095);
+  const tieTail = new THREE.Mesh(tieSeg1Geo, accentMat);
+  tieTail.position.set(-0.08, 0.55, -0.02);
+  tieTail.rotation.set(0.32, 0.45, -0.14);
+  addOutline(tieTail, 1.07, curved);
+
+  const tieSeg2Geo = new THREE.BoxGeometry(0.076, 0.014, 0.19);
+  tieSeg2Geo.translate(0, 0, -0.095);
+  const tieSeg2 = new THREE.Mesh(tieSeg2Geo, accentMat);
+  tieSeg2.name = 'tieSeg2';
+  tieSeg2.position.set(0, 0, -0.17);
+  addOutline(tieSeg2, 1.07, curved);
+  tieTail.add(tieSeg2);
+
+  const tieSeg3Geo = new THREE.ConeGeometry(0.052, 0.16, 4);
+  tieSeg3Geo.rotateX(-Math.PI / 2);
+  tieSeg3Geo.scale(1.05, 0.22, 1.0);
+  tieSeg3Geo.translate(0, 0, -0.08);
+  const tieSeg3 = new THREE.Mesh(tieSeg3Geo, accentMat);
+  tieSeg3.name = 'tieSeg3';
+  tieSeg3.position.set(0, 0, -0.17);
+  addOutline(tieSeg3, 1.07, curved);
+  tieSeg2.add(tieSeg3);
+
   torsoGroup.add(tieTail);
 
   // Jetpack mounted on back
@@ -429,8 +446,8 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
   torsoGroup.add(neck);
 
   const head = new THREE.Group();
-  head.position.set(0, 0.80, 0.01);
-  head.scale.setScalar(1.1);
+  head.position.set(0, 0.78, 0.01);
+  head.scale.setScalar(0.97);
   torsoGroup.add(head);
 
   const faceBaseGroup = new THREE.Group();
@@ -596,6 +613,11 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
 
     const sculptedHair = cloneCharacterPart(`RunnerHair_${hs}`, runnerMatBindings, 1.035, curved, addOutline);
     if (sculptedHair) {
+      if (hs === 'quiff') {
+        sculptedHair.scale.set(1.0, 1.04, 1.06);
+        sculptedHair.position.y += 0.006;
+        sculptedHair.rotation.x = -0.06;
+      }
       hairGroup.add(sculptedHair);
       return;
     }
@@ -620,17 +642,17 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
       addOutline(cap, 1.045, curved);
       hairGroup.add(cap);
 
-      // Asymmetric swept quiff built from smooth overlapping locks
-      const lock1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.17, 8, 14), hairMat);
-      lock1.rotation.z = Math.PI / 2.2;
-      lock1.rotation.y = 0.25;
-      lock1.position.set(0.01, 0.215, 0.075);
+      // Asymmetric swept quiff lifted & tilted back cleanly
+      const lock1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.086, 0.17, 8, 14), hairMat);
+      lock1.rotation.set(-0.38, 0.22, Math.PI / 2.2);
+      lock1.position.set(0.01, 0.25, 0.055);
       addOutline(lock1, 1.06, curved);
       hairGroup.add(lock1);
 
-      const lock2 = new THREE.Mesh(new THREE.SphereGeometry(0.098, 14, 12), hairMat);
-      lock2.scale.set(1.22, 0.82, 1.12);
-      lock2.position.set(-0.04, 0.235, 0.125);
+      const lock2 = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 12), hairMat);
+      lock2.scale.set(1.12, 0.92, 1.08);
+      lock2.rotation.x = -0.35;
+      lock2.position.set(-0.035, 0.265, 0.095);
       addOutline(lock2, 1.06, curved);
       hairGroup.add(lock2);
 
@@ -830,6 +852,15 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
   function upgradeFromGLB(): void {
     const sculptedHead = cloneCharacterPart('RunnerHead', runnerMatBindings, 1.038, curved, addOutline);
     if (sculptedHead) {
+      // Soften staring toy-like eyes & move slightly closer together; soften mouth slightly
+      sculptedHead.traverse((child) => {
+        if (/^R_(Sclera|Iris|Pupil|Glint|Lid|Lash)/.test(child.name)) {
+          child.scale.multiplyScalar(0.8);
+          child.position.x *= 0.86;
+        } else if (child.name === 'R_MouthCav' || child.name === 'R_Teeth') {
+          child.scale.multiplyScalar(0.82);
+        }
+      });
       faceBaseGroup.clear();
       faceBaseGroup.add(sculptedHead);
       activeLashesGroup = sculptedHead.getObjectByName('RunnerLashes') ?? null;
@@ -851,15 +882,21 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     const sculptedShoeL = cloneCharacterPart('RunnerSneaker', runnerMatBindings, 1.05, curved, addOutline);
     if (sculptedShoeL) {
       leftLeg.shoeSlot.clear();
-      leftLeg.shoeSlot.scale.setScalar(0.88);
+      leftLeg.shoeSlot.scale.set(0.82, 0.78, 0.90);
       leftLeg.shoeSlot.add(sculptedShoeL);
+      const stripeL = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.022, 0.28), outfitDarkMat);
+      stripeL.position.set(0, -0.022, 0.045);
+      leftLeg.shoeSlot.add(stripeL);
     }
 
     const sculptedShoeR = cloneCharacterPart('RunnerSneaker', runnerMatBindings, 1.05, curved, addOutline);
     if (sculptedShoeR) {
       rightLeg.shoeSlot.clear();
-      rightLeg.shoeSlot.scale.setScalar(0.88);
+      rightLeg.shoeSlot.scale.set(0.82, 0.78, 0.90);
       rightLeg.shoeSlot.add(sculptedShoeR);
+      const stripeR = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.022, 0.28), outfitDarkMat);
+      stripeR.position.set(0, -0.022, 0.045);
+      rightLeg.shoeSlot.add(stripeR);
     }
 
     const sculptedCase = cloneCharacterPart('RunnerBriefcase', runnerMatBindings, 1.045, curved, addOutline);
@@ -870,6 +907,9 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
 
     applyConfig(currentCfg);
   }
+
+  const tieSeg2Ref = tieTail.getObjectByName('tieSeg2');
+  const tieSeg3Ref = tieTail.getObjectByName('tieSeg3');
 
   function animate(
     t: number,
@@ -883,26 +923,26 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     body.scale.set(1, 1, 1);
 
     if (mode === 'heroLunge') {
-      // Dynamic concept-art Title Screen lunge: deep bent knees, forward lean, left hand gripping tie, briefcase on right!
+      // Dynamic concept-art Title Screen lunge: deep bent knees, forward lean, hand adjusting tie knot, briefcase swung out!
       const bob = Math.sin(t * 2.4) * 0.02;
       body.position.y = -0.11 + bob;
-      body.rotation.set(0.14, 0.22, -0.05);
-      head.rotation.set(-0.08, -0.16 + Math.sin(t * 1.4) * 0.05, 0.03);
+      body.rotation.set(0.14, 0.16, -0.04);
+      head.rotation.set(-0.08, -0.12 + Math.sin(t * 1.4) * 0.04, 0.03);
 
-      // Character's LEFT arm (+X, viewer's RIGHT): bent across chest right onto the crimson tie knot!
-      rightArm.pivot.rotation.set(-0.9, 0.0, -0.1);
-      rightArm.forearm.rotation.set(-1.6, 0.0, -1.0);
+      // Character's LEFT arm (+X, viewer's RIGHT): lower elbow angled cleanly so fingers meet tie knot
+      rightArm.pivot.rotation.set(-0.74, 0.12, 0.18);
+      rightArm.forearm.rotation.set(-1.52, 0.14, -0.78);
 
-      // Character's RIGHT arm (-X, viewer's LEFT): extended low holding leather briefcase clearly beside thigh
-      leftArm.pivot.rotation.set(0.18, 0.0, -0.44);
-      leftArm.forearm.rotation.set(-0.24, 0, 0.08);
-      briefcase.rotation.set(0.06, 0, 0.22 + Math.sin(t * 2.1) * 0.04);
+      // Character's RIGHT arm (-X, viewer's LEFT): swung back-out holding leather briefcase dynamically
+      leftArm.pivot.rotation.set(0.26, 0.0, -0.52);
+      leftArm.forearm.rotation.set(-0.30, 0, 0.08);
+      briefcase.rotation.set(0.08, 0, 0.28 + Math.sin(t * 2.1) * 0.04);
 
       // Wide dynamic lunge stance with deeper knee bend
       leftLeg.pivot.rotation.set(0.46, 0, -0.28);
-      leftLeg.shin.rotation.x = 0.28;
-      rightLeg.pivot.rotation.set(-0.68, 0, 0.26);
-      rightLeg.shin.rotation.x = 0.72;
+      leftLeg.shin.rotation.x = 0.30;
+      rightLeg.pivot.rotation.set(-0.72, 0, 0.26);
+      rightLeg.shin.rotation.x = 0.78;
 
       // Hide trailing rear tie blade during front-facing title pose
       tieTail.visible = false;
@@ -935,35 +975,49 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
       briefcase.rotation.set(0, 0, 0);
     } else if (mode === 'run') {
       const s = Math.sin(ph);
-      body.position.y = Math.abs(s) * 0.13;
-      body.rotation.x = 0.26; // energetic forward sprint lean!
-      body.rotation.y = Math.sin(ph) * 0.07;
-      head.rotation.set(-0.18, Math.sin(ph * 0.5) * 0.06, 0);
+      body.position.y = Math.abs(s) * 0.14;
+      body.rotation.x = 0.30; // dynamic forward sprint lean!
+      body.rotation.y = Math.sin(ph) * 0.09;
+      head.rotation.set(-0.20, Math.sin(ph * 0.5) * 0.06, 0);
 
-      leftLeg.pivot.rotation.x = s * 0.88;
-      rightLeg.pivot.rotation.x = -s * 0.88;
-      leftLeg.shin.rotation.x = Math.max(0.10, -Math.cos(ph) * 0.48 + 0.26);
-      rightLeg.shin.rotation.x = Math.max(0.10, Math.cos(ph) * 0.48 + 0.26);
+      leftLeg.pivot.rotation.x = s * 0.92;
+      rightLeg.pivot.rotation.x = -s * 0.92;
+      leftLeg.shin.rotation.x = Math.max(0.14, -Math.cos(ph) * 0.65 + 0.72);
+      rightLeg.shin.rotation.x = Math.max(0.14, Math.cos(ph) * 0.65 + 0.72);
 
       // Character's RIGHT arm (-X, screen-right in chase): carries briefcase cleanly!
-      leftArm.pivot.rotation.x = s * 0.68;
-      leftArm.pivot.rotation.z = -0.34;
-      leftArm.forearm.rotation.x = -0.45;
-      briefcase.rotation.set(0, 0, -s * 0.20);
+      leftArm.pivot.rotation.x = s * 0.72;
+      leftArm.pivot.rotation.z = -0.36;
+      leftArm.forearm.rotation.x = -0.78;
+      briefcase.rotation.set(0, 0, -s * 0.22);
 
-      // Character's LEFT arm (+X, screen-left in chase): free sprint swing!
-      rightArm.pivot.rotation.x = -s * 0.88;
-      rightArm.pivot.rotation.z = 0.26;
-      rightArm.forearm.rotation.x = -0.82;
+      // Character's LEFT arm (+X, screen-left in chase): free pumping sprint swing!
+      rightArm.pivot.rotation.x = -s * 0.95;
+      rightArm.pivot.rotation.z = 0.28;
+      rightArm.forearm.rotation.x = -1.22;
 
-      // Stream red tie up and back over the right shoulder (-X, screen-right diagonal streamer)
+      // Stream 3-segment red tie ribbon back over the right shoulder with lagging cloth wave!
       tieTail.visible = currentCfg.outfitType !== 'dress';
-      tieTail.position.set(-0.10, 0.56, -0.05);
+      tieTail.position.set(-0.08, 0.55, -0.02);
       tieTail.rotation.set(
-        0.45 + Math.sin(ph * 1.5) * 0.10,
-        0.72 + Math.sin(ph * 1.3) * 0.14,
-        -0.20 + Math.cos(ph) * 0.08
+        0.34 + Math.sin(ph * 1.5) * 0.12,
+        0.52 + Math.sin(ph * 1.2) * 0.14,
+        -0.14 + Math.cos(ph) * 0.08
       );
+      if (tieSeg2Ref) {
+        tieSeg2Ref.rotation.set(
+          Math.sin(ph * 1.5 - 0.9) * 0.22,
+          Math.sin(ph * 1.2 - 0.8) * 0.24,
+          Math.cos(ph - 0.7) * 0.10
+        );
+      }
+      if (tieSeg3Ref) {
+        tieSeg3Ref.rotation.set(
+          Math.sin(ph * 1.5 - 1.8) * 0.28,
+          Math.sin(ph * 1.2 - 1.6) * 0.28,
+          Math.cos(ph - 1.4) * 0.12
+        );
+      }
     } else if (mode === 'jump') {
       body.position.y = 0;
       body.rotation.x = 0.2;
@@ -1066,12 +1120,17 @@ export function createOfficerRig(curved = true): OfficerRig {
   const steelMat = makeToon({ color: 0x94a3b8, curved });
   const redMat = makeToon({ color: 0xdc2626, curved });
 
-  // Rounded slightly chubby middle-aged torso!
-  const torso = new THREE.Mesh(makeRoundedTorsoGeometry(0.27, 0.30, 0.26, 0.62, 0.80), vestMat);
+  // Softened rounded middle-aged torso + subtle belly!
+  const torso = new THREE.Mesh(makeRoundedTorsoGeometry(0.24, 0.305, 0.27, 0.62, 0.84), vestMat);
   torso.position.y = 0.72;
   torso.castShadow = true;
   addOutline(torso, 1.045, curved);
   body.add(torso);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 12), vestMat);
+  belly.scale.set(1.06, 0.82, 0.74);
+  belly.position.set(0, 0.90, 0.11);
+  belly.castShadow = true;
+  body.add(belly);
 
   // CRISP PADDED "SKATTEVERKET" TEXT BACK PLATE (DoubleSide with intact UVs!)
   const skattTex = createSkatteverketBackTexture();
@@ -1083,7 +1142,7 @@ export function createOfficerRig(curved = true): OfficerRig {
     emissiveIntensity: 0.12,
   });
   const backBadge = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.21), skattMat);
-  backBadge.position.set(0, 1.08, -0.245);
+  backBadge.position.set(0, 1.08, -0.285);
   backBadge.rotation.y = Math.PI; // Facing -Z (straight back to gameplay camera!)
   backBadge.scale.set(1.1, 1.1, 1);
   body.add(backBadge);
@@ -1156,31 +1215,31 @@ export function createOfficerRig(curved = true): OfficerRig {
     head.add(tuft);
   }
 
-  // Ears
-  for (const sx of [-0.21, 0.21]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), skinMat);
+  // Ears (trimmed 0.8x)
+  for (const sx of [-0.20, 0.20]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), skinMat);
     ear.position.set(sx, -0.01, 0);
     ear.scale.set(0.6, 1, 0.85);
     addOutline(ear, 1.1, curved);
     head.add(ear);
   }
 
-  // Thick black glasses + side temples (temples clearly visible from rear 3/4!)
-  for (const sx of [-0.075, 0.075]) {
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.078, 0.025), blackMat);
-    frame.position.set(sx, 0.03, 0.195);
+  // Compact black glasses closer to face + side temples
+  for (const sx of [-0.062, 0.062]) {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.084, 0.058, 0.020), blackMat);
+    frame.position.set(sx, 0.03, 0.184);
     head.add(frame);
 
     const lens = new THREE.Mesh(
-      new THREE.BoxGeometry(0.082, 0.052, 0.03),
+      new THREE.BoxGeometry(0.064, 0.040, 0.024),
       new THREE.MeshBasicMaterial({ color: 0xbae6fd })
     );
-    lens.position.set(sx, 0.03, 0.198);
+    lens.position.set(sx, 0.03, 0.187);
     head.add(lens);
 
     // Side temple arms
-    const temple = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.022, 0.22), blackMat);
-    temple.position.set(sx > 0 ? 0.195 : -0.195, 0.032, 0.075);
+    const temple = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.018, 0.19), blackMat);
+    temple.position.set(sx > 0 ? 0.182 : -0.182, 0.032, 0.075);
     head.add(temple);
   }
 
@@ -1197,46 +1256,61 @@ export function createOfficerRig(curved = true): OfficerRig {
     head.add(brow);
   }
 
-  // === ARMS ===
-  function makeOfficerArm(side: number): THREE.Group {
+  // === ARMS (Attached shoulder + bent elbow forearm group + hand!) ===
+  function makeOfficerArm(side: number): { pivot: THREE.Group; forearm: THREE.Group } {
     const pivot = new THREE.Group();
-    pivot.position.set(side * 0.31, 1.24, 0);
+    pivot.position.set(side * 0.255, 1.24, 0);
     body.add(pivot);
 
-    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.084, 12, 10), shirtMat);
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 10), shirtMat);
     addOutline(shoulder, 1.07, curved);
     pivot.add(shoulder);
 
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.34, 6, 12), shirtMat);
-    arm.position.y = -0.21;
-    arm.castShadow = true;
-    addOutline(arm, 1.06, curved);
-    pivot.add(arm);
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.18, 6, 12), shirtMat);
+    upper.position.y = -0.12;
+    upper.castShadow = true;
+    addOutline(upper, 1.06, curved);
+    pivot.add(upper);
 
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), skinMat);
-    hand.position.y = -0.43;
+    const forearm = new THREE.Group();
+    forearm.position.y = -0.22;
+    pivot.add(forearm);
+
+    const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.064, 10, 8), shirtMat);
+    forearm.add(elbow);
+
+    const lower = new THREE.Mesh(new THREE.CapsuleGeometry(0.060, 0.18, 6, 12), shirtMat);
+    lower.position.y = -0.11;
+    lower.castShadow = true;
+    addOutline(lower, 1.06, curved);
+    forearm.add(lower);
+
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.060, 10, 8), skinMat);
+    hand.position.y = -0.23;
     addOutline(hand, 1.08, curved);
-    pivot.add(hand);
+    forearm.add(hand);
 
-    return pivot;
+    return { pivot, forearm };
   }
 
-  const leftArmPivot = makeOfficerArm(-1);
-  const rightArmPivot = makeOfficerArm(1);
+  const leftArm = makeOfficerArm(-1);
+  const rightArm = makeOfficerArm(1);
+  const leftArmPivot = leftArm.pivot;
+  const rightArmPivot = rightArm.pivot;
 
   // Thick Manila Audit Folder overflowing with white papers (screen-LEFT in chase view!)
   const folder = new THREE.Group();
-  const folderCover = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 0.40), manilaMat);
+  const folderCover = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.30, 0.38), manilaMat);
   addOutline(folderCover, 1.06, curved);
   folder.add(folderCover);
-  const papers = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.28, 0.42), whiteMat);
+  const papers = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.26, 0.40), whiteMat);
   papers.position.set(-0.01, 0.04, -0.04);
   folder.add(papers);
-  folder.position.set(0.10, -0.34, 0.06);
-  folder.rotation.z = -0.22;
-  rightArmPivot.add(folder);
+  folder.position.set(0.08, -0.18, 0.06);
+  folder.rotation.z = -0.20;
+  rightArm.forearm.add(folder);
 
-  // Dark Clipboard with crisp red AUDIT stamp
+  // Dark Clipboard with crisp red AUDIT stamp (smaller 0.8x & angled naturally!)
   const clipboard = new THREE.Group();
   const board = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.38, 0.03), boardMat);
   addOutline(board, 1.06, curved);
@@ -1256,20 +1330,20 @@ export function createOfficerRig(curved = true): OfficerRig {
   clipMetal.position.set(0, 0.175, 0);
   clipboard.add(clipMetal);
 
-  clipboard.scale.setScalar(1.3);
+  clipboard.scale.setScalar(1.04);
 
-  // Title-only vertical clipboard cloned BEFORE reparenting gameplay clipboard (stays on rightArmPivot = viewer's RIGHT!)
+  // Title-only vertical clipboard cloned BEFORE reparenting gameplay clipboard (stays on rightArm forearm!)
   const titleClipboard = clipboard.clone();
-  titleClipboard.position.set(-0.08, -0.46, 0.14);
-  titleClipboard.rotation.set(1.42, 0.0, -0.10);
-  titleClipboard.scale.setScalar(1.42);
+  titleClipboard.position.set(-0.04, -0.24, 0.08);
+  titleClipboard.rotation.set(1.88, 0.12, -0.24);
+  titleClipboard.scale.setScalar(1.16);
   titleClipboard.visible = false;
-  rightArmPivot.add(titleClipboard);
+  rightArm.forearm.add(titleClipboard);
 
-  // Gameplay clipboard on leftArmPivot (-X -> screen-RIGHT in chase view!)
-  clipboard.position.set(-0.18, -0.34, 0.10);
-  clipboard.rotation.set(0.25, -0.25, -0.08);
-  leftArmPivot.add(clipboard);
+  // Gameplay clipboard on leftArm forearm (-X -> screen-RIGHT in chase view!)
+  clipboard.position.set(-0.14, -0.18, 0.10);
+  clipboard.rotation.set(0.32, -0.30, -0.14);
+  leftArm.forearm.add(clipboard);
 
   // === LEGS (Full dark gray trousers + shoes!) ===
   function makeOfficerLeg(side: number): { pivot: THREE.Group; shin: THREE.Group } {
@@ -1308,21 +1382,23 @@ export function createOfficerRig(curved = true): OfficerRig {
     const ph = t * 12.2 + 0.9;
     if (shoutMouth) shoutMouth.visible = mode === 'shake';
     if (mode === 'shake') {
-      // Concept-art Title pose: charging mid-stride toward viewer, right fist raised near head (viewer's LEFT), clipboard high (viewer's RIGHT)!
+      // Concept-art Title pose: charging mid-stride toward viewer, bent fist raised, clipboard held up!
       folder.visible = false;
       clipboard.visible = false;
       titleClipboard.visible = true;
 
-      body.position.y = 0.04 + Math.abs(Math.sin(t * 7.5)) * 0.06;
-      body.rotation.set(0.20, -0.06, 0);
-      // Officer's RIGHT arm (-X, viewer's LEFT): raised high near head shaking angry clenched fist!
-      leftArmPivot.rotation.set(-2.62 + Math.sin(t * 12) * 0.16, 0, -0.38);
-      // Officer's LEFT arm (+X, viewer's RIGHT): raised high holding AUDIT clipboard vertically facing camera!
-      rightArmPivot.rotation.set(-1.72 + Math.sin(t * 6) * 0.06, 0.10, 0.42);
+      body.position.y = 0.02 + Math.abs(Math.sin(t * 7.5)) * 0.05;
+      body.rotation.set(0.18, -0.06, 0);
+      // Officer's RIGHT arm (-X, viewer's LEFT): raised high shaking angry clenched fist!
+      leftArm.pivot.rotation.set(-1.95 + Math.sin(t * 12) * 0.14, 0, -0.52);
+      leftArm.forearm.rotation.set(-0.92, 0, 0.22);
+      // Officer's LEFT arm (+X, viewer's RIGHT): raised high holding AUDIT clipboard beside head!
+      rightArm.pivot.rotation.set(-1.72 + Math.sin(t * 6) * 0.06, 0.12, 0.42);
+      rightArm.forearm.rotation.set(-0.62, 0.08, -0.08);
       // Dynamic mid-stride running legs
       const stride = Math.sin(t * 8);
-      leftLeg.pivot.rotation.x = -0.68 + stride * 0.18;
-      rightLeg.pivot.rotation.x = 0.64 - stride * 0.18;
+      leftLeg.pivot.rotation.x = -0.64 + stride * 0.18;
+      rightLeg.pivot.rotation.x = 0.58 - stride * 0.18;
       leftLeg.shin.rotation.x = 0.62;
       rightLeg.shin.rotation.x = 0.44;
     } else if (mode === 'caught') {
@@ -1331,8 +1407,10 @@ export function createOfficerRig(curved = true): OfficerRig {
       titleClipboard.visible = false;
       body.position.y = 0;
       body.rotation.set(0.16, 0, 0);
-      leftArmPivot.rotation.set(-1.7, 0, -0.18);
-      rightArmPivot.rotation.set(-0.9, 0, 0.25);
+      leftArm.pivot.rotation.set(-1.1, 0, -0.18);
+      leftArm.forearm.rotation.set(-0.85, 0, 0);
+      rightArm.pivot.rotation.set(-0.65, 0, 0.25);
+      rightArm.forearm.rotation.set(-0.7, 0, 0);
       leftLeg.pivot.rotation.x = -0.25;
       rightLeg.pivot.rotation.x = 0.2;
       leftLeg.shin.rotation.x = 0.3;
@@ -1343,14 +1421,16 @@ export function createOfficerRig(curved = true): OfficerRig {
       titleClipboard.visible = false;
       const s = Math.sin(ph);
       body.position.y = Math.abs(s) * 0.12;
-      body.rotation.set(0.26, Math.sin(ph) * 0.06, 0);
-      leftLeg.pivot.rotation.x = s * 0.78;
-      rightLeg.pivot.rotation.x = -s * 0.78;
-      leftLeg.shin.rotation.x = Math.max(0.12, -Math.cos(ph) * 0.56 + 0.32);
-      rightLeg.shin.rotation.x = Math.max(0.12, Math.cos(ph) * 0.56 + 0.32);
+      body.rotation.set(0.28, Math.sin(ph) * 0.07, 0);
+      leftLeg.pivot.rotation.x = s * 0.80;
+      rightLeg.pivot.rotation.x = -s * 0.80;
+      leftLeg.shin.rotation.x = Math.max(0.14, -Math.cos(ph) * 0.60 + 0.36);
+      rightLeg.shin.rotation.x = Math.max(0.14, Math.cos(ph) * 0.60 + 0.36);
 
-      leftArmPivot.rotation.set(-s * 0.45 - 0.68, 0, -0.38);
-      rightArmPivot.rotation.set(s * 0.25 - 0.38, 0, 0.32);
+      leftArm.pivot.rotation.set(-s * 0.48 - 0.32, 0, -0.34);
+      leftArm.forearm.rotation.set(-1.08 + Math.cos(ph) * 0.14, 0, 0.12);
+      rightArm.pivot.rotation.set(s * 0.35 - 0.18, 0, 0.28);
+      rightArm.forearm.rotation.set(-1.02 - Math.cos(ph) * 0.12, 0, -0.10);
     }
   }
 
@@ -1368,7 +1448,7 @@ export function createOfficerRig(curved = true): OfficerRig {
   function upgradeFromGLB(): void {
     const sculptedHead = cloneCharacterPart('OfficerHead', officerMatBindings, 1.04, curved, addOutline);
     if (sculptedHead) {
-      // Tuck rear horseshoe & nape hair tightly around the skull so tufts don't stick out
+      // Tuck rear horseshoe & nape hair tightly, shrink protruding glasses (0.76x) & ears (0.8x)
       sculptedHead.traverse((child) => {
         if (child.name.includes('O_HorseshoeHair')) {
           child.scale.set(0.86, 0.62, 0.62);
@@ -1376,10 +1456,17 @@ export function createOfficerRig(curved = true): OfficerRig {
         } else if (child.name.includes('O_NapeHair')) {
           child.scale.set(0.86, 0.72, 0.58);
           child.position.z += 0.04;
+        } else if (child.name.startsWith('O_Gl')) {
+          child.scale.multiplyScalar(0.76);
+          child.position.x *= 0.88;
+          child.position.z *= 0.90;
+        } else if (child.name.startsWith('O_Ear')) {
+          child.scale.multiplyScalar(0.80);
+          child.position.x *= 0.93;
         }
       });
       head.clear();
-      head.scale.setScalar(1.06);
+      head.scale.setScalar(1.02);
       head.add(sculptedHead);
 
       // Angry open-mouthed shout overlay shown only in Title 'shake' mode

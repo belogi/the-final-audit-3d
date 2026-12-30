@@ -284,18 +284,19 @@ export function createFacadeTexture(
   const shade = ctx.createLinearGradient(0, 0, 0, H);
   shade.addColorStop(0, 'rgba(255, 248, 228, 0.14)');
   shade.addColorStop(0.65, 'rgba(255, 248, 228, 0.0)');
-  shade.addColorStop(1, 'rgba(42, 24, 14, 0.10)');
+  shade.addColorStop(0.92, 'rgba(46, 30, 18, 0.14)');
+  shade.addColorStop(1, 'rgba(38, 24, 14, 0.22)');
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, W, H);
 
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 28; i++) {
     const h1 = Math.sin(i * 91.7 + pedimentStyle * 13.3 + widthM * 7.1) * 43758.5;
     const f1 = h1 - Math.floor(h1);
     const h2 = Math.sin(i * 53.1 + upperFloors * 17.9) * 29431.2;
     const f2 = h2 - Math.floor(h2);
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 246, 225, 0.06)' : 'rgba(65, 38, 22, 0.055)';
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 246, 225, 0.055)' : 'rgba(62, 36, 22, 0.075)';
     ctx.beginPath();
-    ctx.ellipse(f1 * W, f2 * H * 0.72, 34 + f1 * 48, 20 + f2 * 30, 0, 0, Math.PI * 2);
+    ctx.ellipse(f1 * W, f2 * H * 0.85, 26 + f1 * 44, 14 + f2 * 28, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -415,21 +416,21 @@ export function createFacadeTexture(
       const gy = top + fw;
       const gw = ww - fw * 2;
       const gh = wh - fw * 2;
-      ctx.fillStyle = '#2d3b46';
-      ctx.fillRect(gx - 2, gy - 2, gw + 4, gh + 4);
+      ctx.fillStyle = '#25313b';
+      ctx.fillRect(gx - 3, gy - 3, gw + 6, gh + 6);
 
       // Glass with soft blue-grey vertical sky gradient
       const gGrad = ctx.createLinearGradient(0, gy, 0, gy + gh);
-      gGrad.addColorStop(0, '#4d7aa0');
-      gGrad.addColorStop(0.55, '#76a4c7');
-      gGrad.addColorStop(1, '#a9cbe3');
+      gGrad.addColorStop(0, '#446d91');
+      gGrad.addColorStop(0.55, '#6c98bb');
+      gGrad.addColorStop(1, '#9fc2dc');
       ctx.fillStyle = gGrad;
       ctx.fillRect(gx, gy, gw, gh);
 
-      // Subtle inner top/left shadow for recess depth
-      ctx.fillStyle = 'rgba(20, 32, 46, 0.28)';
-      ctx.fillRect(gx, gy, gw, 7);
-      ctx.fillRect(gx, gy, 6, gh);
+      // Deeper inner top/left shadow for recessed window depth
+      ctx.fillStyle = 'rgba(16, 26, 38, 0.36)';
+      ctx.fillRect(gx, gy, gw, 10);
+      ctx.fillRect(gx, gy, 8, gh);
 
       // Diagonal soft glass reflection sheen
       ctx.save();
