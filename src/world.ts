@@ -14,6 +14,16 @@ import {
   createSwedishFlagTexture,
   makeToon,
 } from './toon';
+import { cloneBuildingModel, type BuildingModelKey } from './assets';
+
+const HOUSE_MODEL_KEYS: BuildingModelKey[] = [
+  'House_Terracotta',
+  'House_Ochre',
+  'House_BrickRed',
+  'House_Cream',
+  'House_Salmon',
+  'House_Mustard',
+];
 
 // Sampled Gamla Stan palette mixing warm ochre, orange, brick red, pale cream, salmon, & yellow
 const BUILDING_PALETTES: { wall: string; roof: string; awning: string; stripe?: string }[] = [
@@ -95,6 +105,7 @@ export interface GamlaStanWorld {
   clouds: THREE.Group[];
   vista: THREE.Group;
   setLaneLinesVisible: (visible: boolean) => void;
+  upgradeFromGLB: () => void;
   update: (dt: number, speed: number, time: number) => void;
   reset: () => void;
 }
@@ -332,6 +343,18 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   const flags: THREE.Mesh[] = [];
   const laneDashes: THREE.Mesh[] = [];
   const chunks: THREE.Group[] = [];
+  interface HouseSlot {
+    chunk: THREE.Group;
+    procGroup: THREE.Group;
+    side: number;
+    w: number;
+    seed: number;
+    forceHeroCafe: boolean;
+    pIdx: number;
+    x: number;
+    z: number;
+  }
+  const houseSlots: HouseSlot[] = [];
   const lanternGlassMat = new THREE.MeshBasicMaterial({ color: 0xf4c974, transparent: true, opacity: 0.78 });
   const lanternCoreMat = new THREE.MeshBasicMaterial({ color: 0xffefc2 });
 
@@ -804,8 +827,20 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
         const stagger = ((seed % 3) - 1) * 0.14;
         const forceHeroCafe = idx <= 3 && side < 0;
         const house = buildHouse(side, w, seed, forceHeroCafe);
-        house.position.set(side * (ROAD_HALF_WIDTH + 6.2 + stagger), 0, zCenter);
+        const hx = side * (ROAD_HALF_WIDTH + 6.2 + stagger);
+        house.position.set(hx, 0, zCenter);
         cg.add(house);
+        houseSlots.push({
+          chunk: cg,
+          procGroup: house,
+          side,
+          w,
+          seed,
+          forceHeroCafe,
+          pIdx: Math.abs(seed) % HOUSE_MODEL_KEYS.length,
+          x: hx,
+          z: zCenter,
+        });
       }
     }
 
@@ -829,32 +864,34 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   const goldCrossMat = makeToon({ color: hazeMix('#e8b842', 0.12), curved: false });
   const vistaRoofMat = makeToon({ color: hazeMix('#525864', 0.22), curved: false });
 
-  // Slimmer, authentic Storkyrkan tower (7.4m wide, buried deep below zero)
+  // Slimmer, authentic Storkyrkan tower (wrapped in its own group so upgradeFromGLB swaps it cleanly!)
+  const storkyrkanProc = new THREE.Group();
+  vista.add(storkyrkanProc);
   const tower = new THREE.Mesh(new THREE.BoxGeometry(7.4, 42, 7.4), towerBrick);
   tower.position.set(0, 5, 0); // top at +26
   addSoftOutline(tower, 1.012, false);
-  vista.add(tower);
+  storkyrkanProc.add(tower);
 
   // Subtle vertical corner pilasters & warm cream cornice below copper belfry roof
   for (const sx of [-3.65, 3.65]) {
     const pil = new THREE.Mesh(new THREE.BoxGeometry(0.55, 22, 0.55), towerTrimMat);
     pil.position.set(sx, 15.0, 3.65);
-    vista.add(pil);
+    storkyrkanProc.add(pil);
   }
   const towerCornice = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.85, 8.2), towerTrimMat);
   towerCornice.position.set(0, 25.8, 0);
   addSoftOutline(towerCornice, 1.012, false);
-  vista.add(towerCornice);
+  storkyrkanProc.add(towerCornice);
 
   // Dark arched belfry louver openings beneath clock
   for (const lx of [-1.75, 1.75]) {
     const archRect = new THREE.Mesh(new THREE.BoxGeometry(1.45, 2.8, 0.24), louverMat);
     archRect.position.set(lx, 17.6, 3.74);
-    vista.add(archRect);
+    storkyrkanProc.add(archRect);
     const archTop = new THREE.Mesh(new THREE.CylinderGeometry(0.725, 0.725, 0.24, 12), louverMat);
     archTop.rotation.x = Math.PI / 2;
     archTop.position.set(lx, 19.0, 3.74);
-    vista.add(archTop);
+    storkyrkanProc.add(archTop);
   }
   // Subtle smaller clock face near belfry
   const clockTex = createStorkyrkanClockTexture();
@@ -863,37 +900,37 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     makeToon({ map: clockTex, color: hazeMix('#ffffff', 0.10), curved: false })
   );
   clock.position.set(0, 22.3, 3.8);
-  vista.add(clock);
+  storkyrkanProc.add(clock);
 
   // Ornate multi-tiered copper-green spire + lantern
   const belfry = new THREE.Mesh(new THREE.ConeGeometry(5.35, 5.4, 4), copperGreen);
   belfry.rotation.y = Math.PI / 4;
   belfry.position.set(0, 28.6, 0);
   addSoftOutline(belfry, 1.015, false);
-  vista.add(belfry);
+  storkyrkanProc.add(belfry);
 
   const lanternBase = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.55, 4.6, 8), copperGreen);
   lanternBase.position.set(0, 33.0, 0);
-  vista.add(lanternBase);
+  storkyrkanProc.add(lanternBase);
 
   const lanternTrim = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 0.45, 8), towerTrimMat);
   lanternTrim.position.set(0, 35.3, 0);
-  vista.add(lanternTrim);
+  storkyrkanProc.add(lanternTrim);
 
   const lanternTop = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 2.05, 4.0, 8), copperLight);
   lanternTop.position.set(0, 37.4, 0);
-  vista.add(lanternTop);
+  storkyrkanProc.add(lanternTop);
 
   const needle = new THREE.Mesh(new THREE.ConeGeometry(1.6, 14.5, 8), copperLight);
   needle.position.set(0, 46.4, 0);
-  vista.add(needle);
+  storkyrkanProc.add(needle);
 
   const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.4, 0.32), goldCrossMat);
   crossV.position.set(0, 54.2, 0);
-  vista.add(crossV);
+  storkyrkanProc.add(crossV);
   const crossH = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.32, 0.32), goldCrossMat);
   crossH.position.set(0, 54.7, 0);
-  vista.add(crossH);
+  storkyrkanProc.add(crossH);
 
   // Secondary smaller copper spire left of centre (matches concept background!)
   const secTower = new THREE.Mesh(new THREE.BoxGeometry(4.4, 24, 4.4), makeToon({ color: hazeMix('#d6c6ac', 0.24), curved: false }));
@@ -943,6 +980,123 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     }
   }
 
+  let upgraded = false;
+  function upgradeFromGLB(): void {
+    if (upgraded) return;
+    // Test first house model to confirm buildings.glb loaded successfully
+    if (!cloneBuildingModel('House_Terracotta')) return;
+    upgraded = true;
+
+    // Clear procedural flag references (replaced with crisp GLB-mounted flags!)
+    flags.length = 0;
+
+    for (const slot of houseSlots) {
+      const key = HOUSE_MODEL_KEYS[slot.pIdx];
+      const model = cloneBuildingModel(key);
+      if (!model) continue;
+
+      slot.chunk.remove(slot.procGroup);
+
+      // Scaled house mesh (6.0m canonical width -> stretched cleanly along Z to 5/6/7m with zero gaps!)
+      const yaw = slot.side < 0 ? 0 : Math.PI;
+      model.position.set(slot.x, 0, slot.z);
+      model.rotation.y = yaw;
+      model.scale.set(1, 1, slot.w / 6.0);
+      slot.chunk.add(model);
+
+      // Non-scaled street props group sibling aligned to facade front face (+X = 3.12 in local house coords)
+      const props = new THREE.Group();
+      props.position.set(slot.x, 0, slot.z);
+      props.rotation.y = yaw;
+      slot.chunk.add(props);
+
+      // Ornate wrought-iron StreetLantern clone
+      if (slot.forceHeroCafe || Math.abs(slot.seed) % 2 === 0 || (slot.side < 0 && Math.abs(slot.seed) % 3 === 1)) {
+        const lantern = cloneBuildingModel('StreetLantern');
+        if (lantern) {
+          lantern.position.set(3.12, 4.18, 0);
+          lantern.scale.setScalar(1.32);
+          props.add(lantern);
+        }
+      }
+
+      // Fluttering Swedish flag projecting cleanly between upper floors
+      if (Math.abs(slot.seed) % 4 === 1) {
+        const mount = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.24, 0.14), ironMat);
+        mount.position.set(3.12, 5.05, 0);
+        props.add(mount);
+
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.034, 1.55, 8), poleWoodMat);
+        pole.position.set(3.72, 5.52, 0);
+        pole.rotation.z = -0.92;
+        props.add(pole);
+
+        const finial = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), brassMat);
+        finial.position.set(4.32, 6.00, 0);
+        props.add(finial);
+
+        const flag = new THREE.Mesh(sharedFlagGeo, flagMat);
+        flag.position.set(4.12, 5.50, 0);
+        flag.rotation.y = -0.35;
+        flag.rotation.z = -0.22;
+        flag.scale.set(0.65, 0.65, 0.65);
+        flag.userData.phase = slot.seed * 1.3;
+        flags.push(flag);
+        props.add(flag);
+      }
+
+      // Sidewalk CafeSet clone (1.15m clear of wall, ~1.8m clear of curb!) or potted plant
+      const wantCafe = slot.forceHeroCafe || Math.abs(slot.seed) % 3 === 1 || (slot.side < 0 && Math.abs(slot.seed) % 3 !== 0);
+      if (wantCafe) {
+        const cafeZ = -1.18;
+        const cafe = cloneBuildingModel('CafeSet');
+        if (cafe) {
+          cafe.position.set(3.12 + 1.15, 0.24, cafeZ);
+          props.add(cafe);
+          const tableAO = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 2.25), propAOMat);
+          tableAO.rotation.x = -Math.PI / 2;
+          tableAO.position.set(3.12 + 1.15, 0.246, cafeZ);
+          props.add(tableAO);
+        }
+      } else if (Math.abs(slot.seed) % 3 === 0) {
+        const potX = 3.12 + 0.72;
+        const potZ = 0;
+        const potAO = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.88), propAOMat);
+        potAO.rotation.x = -Math.PI / 2;
+        potAO.position.set(potX, 0.246, potZ);
+        props.add(potAO);
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.18, 0.44, 10), potMat);
+        pot.position.set(potX, 0.34, potZ);
+        props.add(pot);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.29, 0.09, 10), potMat);
+        rim.position.set(potX, 0.54, potZ);
+        props.add(rim);
+        const leafSpecs: [number, number, number, number, THREE.Material][] = [
+          [0, 0.80, 0, 0.25, bushMat],
+          [0.16, 0.76, 0.14, 0.19, bushLightMat],
+          [-0.15, 0.78, -0.13, 0.18, bushDarkMat],
+          [0.06, 0.96, -0.06, 0.17, bushLightMat],
+          [-0.08, 0.92, 0.12, 0.15, bushMat],
+        ];
+        for (const [lx, ly, lz, lr, lm] of leafSpecs) {
+          const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(lr, 0), lm);
+          leaf.position.set(potX + lx, ly, potZ + lz);
+          leaf.rotation.set(lx * 4, lz * 5, lr * 3);
+          addSoftOutline(leaf, 1.045);
+          props.add(leaf);
+        }
+      }
+    }
+
+    // Upgrade Storkyrkan cathedral tower with Blender GLB (non-bent!)
+    const towerGLB = cloneBuildingModel('StorkyrkanTower');
+    if (towerGLB) {
+      storkyrkanProc.visible = false;
+      towerGLB.position.set(0, -4.0, 0);
+      vista.add(towerGLB);
+    }
+  }
+
   function reset(): void {
     for (let i = 0; i < chunks.length; i++) {
       chunks[i].position.z = 18 - i * CHUNK_LENGTH;
@@ -964,5 +1118,5 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     }
   }
 
-  return { chunks, flags, clouds, vista, setLaneLinesVisible, update, reset };
+  return { chunks, flags, clouds, vista, setLaneLinesVisible, upgradeFromGLB, update, reset };
 }

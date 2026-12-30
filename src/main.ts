@@ -169,8 +169,9 @@ let shotFrame = 0;
 let shotDone = false;
 const SHOT_TARGET_FRAMES = SHOT === 'title' ? 90 : SHOT === 'gameplay' ? 75 : 60;
 
-// Preload TRELLIS.2-Turbo & Blender 4.0 GLB models and hot-swap characters & active obstacles
+// Preload Blender GLB models and hot-swap characters, buildings & active obstacles
 preloadGameModels().then(() => {
+  world.upgradeFromGLB();
   runner.upgradeFromGLB();
   officer.upgradeFromGLB();
   for (const o of obstacles) {

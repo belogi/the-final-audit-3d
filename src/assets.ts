@@ -3,25 +3,51 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { makeToon } from './toon';
 
 export type ObstacleModelKey = 'van' | 'bike' | 'barrier' | 'tram';
+export type BuildingModelKey =
+  | 'House_Terracotta'
+  | 'House_Ochre'
+  | 'House_BrickRed'
+  | 'House_Cream'
+  | 'House_Salmon'
+  | 'House_Mustard'
+  | 'StreetLantern'
+  | 'CafeSet'
+  | 'StorkyrkanTower';
 
 const obstacleTemplates = new Map<ObstacleModelKey, THREE.Group>();
+const buildingTemplates = new Map<BuildingModelKey, THREE.Group>();
 let characterPartsScene: THREE.Group | null = null;
 let loadPromise: Promise<void> | null = null;
 
-function convertToCurvedToon(root: THREE.Group, curved: boolean): void {
+function convertToCurvedToon(root: THREE.Group, curved: boolean, isBuilding = false): void {
   const matCache = new Map<THREE.Material, THREE.Material>();
 
   root.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
-    obj.castShadow = true;
+    const lowerName = obj.name.toLowerCase();
+    const isDetailPlane =
+      lowerName.includes('glass') ||
+      lowerName.includes('clock') ||
+      lowerName.includes('awning') ||
+      lowerName.includes('core');
+    obj.castShadow = isBuilding ? !isDetailPlane && !lowerName.startsWith('st_') : true;
     obj.receiveShadow = false;
+    // Ensure ShopGlass always sits cleanly in front of GF stone base (+3.12)
+    if (isBuilding && lowerName.includes('shopglass') && obj.position.x < 3.145) {
+      obj.position.x = 3.145;
+    }
 
     const convertOne = (srcMat: THREE.Material): THREE.Material => {
       const cached = matCache.get(srcMat);
       if (cached) return cached;
 
       if (srcMat instanceof THREE.MeshStandardMaterial || srcMat instanceof THREE.MeshPhysicalMaterial) {
+        const isGlassOrShop =
+          srcMat.name === 'MatShopInterior' ||
+          srcMat.name === 'MatGlassWarm' ||
+          srcMat.name === 'MatGlassCool';
         const hasEmissive =
+          !isGlassOrShop &&
           srcMat.emissive &&
           (srcMat.emissive.r > 0.01 || srcMat.emissive.g > 0.01 || srcMat.emissive.b > 0.01) &&
           (srcMat.emissiveIntensity ?? 0) > 0.05;
@@ -31,11 +57,13 @@ function convertToCurvedToon(root: THREE.Group, curved: boolean): void {
           srcMat.map.anisotropy = 4;
         }
 
+        const isAwning = srcMat.name.toLowerCase().includes('awning');
         const toon = makeToon({
           color: srcMat.map ? 0xffffff : srcMat.color,
           map: srcMat.map ?? null,
           emissive: hasEmissive ? srcMat.emissive : 0x000000,
           emissiveIntensity: hasEmissive ? Math.min(1.5, srcMat.emissiveIntensity) : 0,
+          side: isAwning || isGlassOrShop ? THREE.DoubleSide : THREE.FrontSide,
           curved,
         });
         toon.name = srcMat.name;
@@ -84,6 +112,29 @@ export function preloadGameModels(): Promise<void> {
     loadGLB('./models/characters.glb').then((scene) => {
       characterPartsScene = scene;
     }),
+    loadGLB('./models/buildings.glb').then((scene) => {
+      const keys: BuildingModelKey[] = [
+        'House_Terracotta',
+        'House_Ochre',
+        'House_BrickRed',
+        'House_Cream',
+        'House_Salmon',
+        'House_Mustard',
+        'StreetLantern',
+        'CafeSet',
+        'StorkyrkanTower',
+      ];
+      for (const k of keys) {
+        const node = scene.getObjectByName(k);
+        if (!node) continue;
+        const tpl = node.clone(true) as THREE.Group;
+        tpl.position.set(0, 0, 0);
+        tpl.rotation.set(0, 0, 0);
+        tpl.scale.set(1, 1, 1);
+        convertToCurvedToon(tpl, k !== 'StorkyrkanTower', true);
+        buildingTemplates.set(k, tpl);
+      }
+    }),
   ])
     .then(() => undefined)
     .catch((err) => {
@@ -91,6 +142,12 @@ export function preloadGameModels(): Promise<void> {
     });
 
   return loadPromise;
+}
+
+export function cloneBuildingModel(key: BuildingModelKey): THREE.Group | null {
+  const tpl = buildingTemplates.get(key);
+  if (!tpl) return null;
+  return tpl.clone(true);
 }
 
 export function cloneObstacleModel(key: ObstacleModelKey): THREE.Group | null {
