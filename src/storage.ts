@@ -7,7 +7,6 @@ export const DEFAULT_SAVE: SaveState = {
   highScore: 28450,
   hoverboards: 3,
   magnetLevel: 1,
-  jetpackLevel: 1,
   muted: false,
   char: {
     gender: 'male',

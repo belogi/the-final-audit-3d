@@ -307,8 +307,6 @@ let isJumping = false;
 let slideTimer = 0;
 let magnetTimer = 0;
 let magnetMax = 10;
-let jetpackTimer = 0;
-let jetpackMax = 7;
 let boardTimer = 0;
 let boardMax = 18;
 let invulnTimer = 0;
@@ -393,7 +391,6 @@ function spawnOpeningSpectacle(): void {
   addObstacle('tram', -1, -56);
   addObstacle('bike', 1, -68);
   addPickup('magnet', 0, 1.35, -46, 0.2);
-  addPickup('jetpack', 0, 1.45, -92, 0.5);
 }
 
 function spawnConceptLayout(): void {
@@ -418,17 +415,6 @@ function spawnConceptLayout(): void {
 }
 
 function spawnWave(): void {
-  if (jetpackTimer > 0.2) {
-    // High sky arcs of tax documents across all 3 lanes during Rooftop Jetpack!
-    const baseZ = -88;
-    for (const l of [-1, 0, 1]) {
-      for (let i = 0; i < 6; i++) {
-        addPickup('doc', l, 8.6 + Math.sin((i / 5) * Math.PI) * 1.4, baseZ - i * 3.6, i * 0.35 + l);
-      }
-    }
-    return;
-  }
-
   const lanes = [-1, 0, 1].sort(() => Math.random() - 0.5);
   const blockCount = Math.random() < 0.52 ? 2 : 1;
   const baseZ = -96;
@@ -447,12 +433,9 @@ function spawnWave(): void {
     addPickup('doc', freeLane, 1.08 + Math.sin((k / docCount) * Math.PI) * 0.35, baseZ + 4 - k * 2.6, k * 0.5);
   }
 
-  // Occasional Magnet or Jetpack power-up
-  const pr = Math.random();
-  if (pr < 0.14) {
+  // Occasional Magnet power-up
+  if (Math.random() < 0.14) {
     addPickup('magnet', freeLane, 1.35, baseZ - 14, 0.4);
-  } else if (pr < 0.22) {
-    addPickup('jetpack', freeLane, 1.45, baseZ - 16, 0.9);
   }
 }
 
@@ -492,7 +475,6 @@ function resetRun(): void {
   isJumping = false;
   slideTimer = 0;
   magnetTimer = 0;
-  jetpackTimer = 0;
   boardTimer = 0;
   invulnTimer = 0;
   shakeTimer = 0;
@@ -524,7 +506,7 @@ function moveLane(dir: number): void {
 }
 
 function doJump(): void {
-  if (screen !== 'playing' || isJumping || jetpackTimer > 0) return;
+  if (screen !== 'playing' || isJumping) return;
   isJumping = true;
   velY = 12.2;
   slideTimer = 0;
@@ -532,7 +514,7 @@ function doJump(): void {
 }
 
 function doSlide(): void {
-  if (screen !== 'playing' || jetpackTimer > 0) return;
+  if (screen !== 'playing') return;
   if (isJumping) {
     velY = -22; // crisp fast-fall!
   }
@@ -595,7 +577,7 @@ function update(dt: number): void {
   }
 
   if (screen === 'title') {
-    world.update(dt, 4.5, time, 0);
+    world.update(dt, 4.5, time);
     // Keep title road clean and unobstructed (no floating gameplay pickups!)
     if (pickups.length > 0 || obstacles.length > 0) {
       clearEntities();
@@ -606,7 +588,6 @@ function update(dt: number): void {
     runner.root.rotation.set(0, 0.36, 0);
     runner.root.scale.setScalar(1.24);
     runner.hoverboard.visible = false;
-    runner.jetpack.visible = false;
     runner.magnetAura.visible = false;
     runner.animate(time, 'heroLunge', 1);
 
@@ -628,14 +609,13 @@ function update(dt: number): void {
   }
 
   if (screen === 'character') {
-    world.update(dt, 2.2, time, 0);
+    world.update(dt, 2.2, time);
     const wide = window.innerWidth >= 780;
     // Center character cleanly inside the LEFT stage area on desktop!
     runner.root.position.set(0, 0, 0);
     runner.root.rotation.y = charYaw;
     runner.root.scale.setScalar(1);
     runner.hoverboard.visible = false;
-    runner.jetpack.visible = false;
     runner.magnetAura.visible = false;
     runner.animate(time, charPoseRun ? 'run' : 'idle', 0.9);
 
@@ -677,32 +657,14 @@ function update(dt: number): void {
   const targetX = lane * LANE_WIDTH;
   playerX += (targetX - playerX) * Math.min(1, dt * 13);
 
-  // Jetpack vs ground jump physics
-  if (jetpackTimer > 0) {
-    jetpackTimer -= dt;
-    const targetJetY = 8.4;
-    playerY += (targetJetY - playerY) * Math.min(1, dt * 5);
-    isJumping = false;
-    velY = 0;
-    if (jetpackTimer <= 0) {
-      // Safe landing clear-zone & brief invulnerability!
-      invulnTimer = Math.max(invulnTimer, 1.4);
-      for (let i = obstacles.length - 1; i >= 0; i--) {
-        if (obstacles[i].z > -20 && obstacles[i].z < 4) {
-          scene.remove(obstacles[i].mesh);
-          obstacles.splice(i, 1);
-        }
-      }
-    }
-  } else {
-    if (isJumping || playerY > 0) {
-      velY -= 31 * dt;
-      playerY += velY * dt;
-      if (playerY <= 0) {
-        playerY = 0;
-        velY = 0;
-        isJumping = false;
-      }
+  // Ground jump physics
+  if (isJumping || playerY > 0) {
+    velY -= 31 * dt;
+    playerY += velY * dt;
+    if (playerY <= 0) {
+      playerY = 0;
+      velY = 0;
+      isJumping = false;
     }
   }
 
@@ -713,7 +675,7 @@ function update(dt: number): void {
   if (shakeTimer > 0) shakeTimer -= dt;
 
   // World scroll & ambient animation
-  world.update(dt, speed, time, playerY);
+  world.update(dt, speed, time);
 
   // Spawn waves (skipped in deterministic concept screenshot mode)
   if (SHOT !== 'gameplay') {
@@ -723,7 +685,7 @@ function update(dt: number): void {
       waveTimer = Math.max(1.25, 2.35 - (speed - 20) * 0.045);
     }
     pickupTimer -= dt;
-    if (pickupTimer <= 0 && jetpackTimer <= 0) {
+    if (pickupTimer <= 0) {
       const l = [-1, 0, 1][Math.floor(Math.random() * 3)];
       if (!obstacles.some((o) => o.lane === l && Math.abs(o.z + 90) < 9)) {
         addPickup('doc', l, 1.15, -90, Math.random() * 5);
@@ -738,7 +700,7 @@ function update(dt: number): void {
     o.z += speed * dt;
     o.mesh.position.z = o.z;
 
-    if (invulnTimer <= 0 && jetpackTimer <= 0) {
+    if (invulnTimer <= 0) {
       const zOverlap = Math.abs(o.z - PLAYER_Z) < o.halfZ + 0.42;
       const xOverlap = Math.abs(o.lane * LANE_WIDTH - playerX) < 1.05;
       if (zOverlap && xOverlap) {
@@ -808,11 +770,6 @@ function update(dt: number): void {
         magnetTimer = magnetMax;
         sfx.powerup();
         spawnSparkBurst(p.mesh.position, 'powerup');
-      } else if (p.kind === 'jetpack') {
-        jetpackMax = 6.5 + (save.jetpackLevel - 1) * 1.8;
-        jetpackTimer = jetpackMax;
-        sfx.powerup();
-        spawnSparkBurst(p.mesh.position, 'powerup');
       }
       scene.remove(p.mesh);
       pickups.splice(i, 1);
@@ -847,18 +804,17 @@ function update(dt: number): void {
   runner.root.rotation.y = Math.PI - 0.28 + laneLean; // 3/4 away-right diagonal sprint toward vanishing point!
   runner.root.rotation.z = -laneLean * 0.45;
   runner.root.scale.setScalar(1.12);
-  runner.hoverboard.visible = boardTimer > 0 && jetpackTimer <= 0;
-  runner.jetpack.visible = jetpackTimer > 0;
+  runner.hoverboard.visible = boardTimer > 0;
   runner.magnetAura.visible = magnetTimer > 0;
   runner.root.visible = invulnTimer <= 0 || Math.floor(time * 16) % 2 === 0;
 
-  const rMode = jetpackTimer > 0 ? 'jetpack' : slideTimer > 0 ? 'slide' : isJumping ? 'jump' : 'run';
+  const rMode = slideTimer > 0 ? 'slide' : isJumping ? 'jump' : 'run';
   runner.animate(time, rMode, speed / 20);
 
   // Update Skatteverket Officer chasing diagonally in lower-left foreground with feet fully visible!
   const officerTargetX = visualRunnerX * 0.78 - 1.55;
   officer.root.position.x += (officerTargetX - officer.root.position.x) * Math.min(1, dt * 8);
-  officer.root.position.y = jetpackTimer > 0 ? -3 : 0;
+  officer.root.position.y = 0;
   officer.root.position.z = officerOffsetZ;
   const dxOff = visualRunnerX - officer.root.position.x;
   const dzOff = PLAYER_Z - officer.root.position.z;
@@ -873,22 +829,20 @@ function update(dt: number): void {
   officer.animate(time, 'chase');
 
   // Ground contact-AO shadow discs
-  runnerContactAO.visible = jetpackTimer <= 0;
+  runnerContactAO.visible = true;
   runnerContactAO.position.set(visualRunnerX, 0.018, PLAYER_Z);
   runnerContactAO.scale.setScalar(1.12 * Math.max(0.38, 1.0 - playerY * 0.22));
-  officerContactAO.visible = jetpackTimer <= 0;
+  officerContactAO.visible = true;
   officerContactAO.position.set(officer.root.position.x, 0.018, officerOffsetZ);
   officerContactAO.scale.setScalar(1.0);
 
   // Soft warm footstep dust sprite puffs kicking up behind Officer & Runner heels (clear of shoes!)
-  if (jetpackTimer <= 0) {
-    dustSpawnTimer -= dt;
-    if (dustSpawnTimer <= 0) {
-      dustSpawnTimer = 0.075;
-      spawnDustPuff(officer.root.position.x + 0.30, 0.02, officerOffsetZ + 0.40, 1.25);
-      if (playerY < 0.08 && boardTimer <= 0) {
-        spawnDustPuff(visualRunnerX - 0.05, 0.02, PLAYER_Z + 0.42, 0.85);
-      }
+  dustSpawnTimer -= dt;
+  if (dustSpawnTimer <= 0) {
+    dustSpawnTimer = 0.075;
+    spawnDustPuff(officer.root.position.x + 0.30, 0.02, officerOffsetZ + 0.40, 1.25);
+    if (playerY < 0.08 && boardTimer <= 0) {
+      spawnDustPuff(visualRunnerX - 0.05, 0.02, PLAYER_Z + 0.42, 0.85);
     }
   }
   for (let i = dustPuffs.length - 1; i >= 0; i--) {
@@ -906,17 +860,12 @@ function update(dt: number): void {
     }
   }
 
-  // Camera tracking (Subway Surfers chase height OR elevated Riddarfjärden rooftop flight!)
+  // Camera tracking (Subway Surfers chase height)
   const sx = shakeTimer > 0 ? (Math.random() - 0.5) * 0.36 : 0;
   const sy = shakeTimer > 0 ? (Math.random() - 0.5) * 0.28 : 0;
-  if (jetpackTimer > 0) {
-    camera.position.set(playerX * 0.35 + sx, playerY + 3.1 + sy, 9.6);
-    camera.lookAt(playerX * 0.2 + 5.5, playerY - 0.4, -22); // tilts subtly toward Riddarfjärden water!
-  } else {
-    const camFollowX = visualRunnerX * 0.35;
-    camera.position.set(camFollowX + sx, 2.6 + playerY * 0.3 + sy, 7.2);
-    camera.lookAt(camFollowX * 0.85 - 0.95, 1.15 + playerY * 0.2, -14);
-  }
+  const camFollowX = visualRunnerX * 0.35;
+  camera.position.set(camFollowX + sx, 2.6 + playerY * 0.3 + sy, 7.2);
+  camera.lookAt(camFollowX * 0.85 - 0.95, 1.15 + playerY * 0.2, -14);
 
   updateHud();
 }
@@ -1009,13 +958,10 @@ function updateHud(): void {
   document.getElementById('hud-board-count')!.textContent = String(save.hoverboards);
 
   const bMag = document.getElementById('bar-magnet')!;
-  const bJet = document.getElementById('bar-jetpack')!;
   const bBrd = document.getElementById('bar-board')!;
   bMag.classList.toggle('hidden', magnetTimer <= 0);
-  bJet.classList.toggle('hidden', jetpackTimer <= 0);
   bBrd.classList.toggle('hidden', boardTimer <= 0);
   if (magnetTimer > 0) (document.getElementById('fill-magnet') as HTMLElement).style.width = `${(magnetTimer / magnetMax) * 100}%`;
-  if (jetpackTimer > 0) (document.getElementById('fill-jetpack') as HTMLElement).style.width = `${(jetpackTimer / jetpackMax) * 100}%`;
   if (boardTimer > 0) (document.getElementById('fill-board') as HTMLElement).style.width = `${(boardTimer / boardMax) * 100}%`;
 }
 
@@ -1075,7 +1021,6 @@ function showGameOverModal(finalScore: number, newBest: boolean): void {
 function showBoostsModal(): void {
   const boardCost = 120;
   const magCost = 200 * save.magnetLevel;
-  const jetCost = 250 * save.jetpackLevel;
   showModal(`
     <h3 class="modal-title">Boosts & Shop</h3>
     <p class="modal-sub">Spend collected documents · Balance: <strong>${save.totalDocs.toLocaleString()}</strong></p>
@@ -1087,10 +1032,6 @@ function showBoostsModal(): void {
       <div><strong>Magnet Lv.${save.magnetLevel}</strong><small>+2.5s document pull duration</small></div>
       <button id="buy-mag" class="buy-btn" ${save.totalDocs < magCost ? 'disabled' : ''}>${magCost} docs</button>
     </div>
-    <div class="shop-item">
-      <div><strong>Jetpack Lv.${save.jetpackLevel}</strong><small>+1.8s rooftop flight time</small></div>
-      <button id="buy-jet" class="buy-btn" ${save.totalDocs < jetCost ? 'disabled' : ''}>${jetCost} docs</button>
-    </div>
     <button id="m-close" class="opt-btn" type="button">Close</button>
   `);
   document.getElementById('buy-board')!.onclick = () => {
@@ -1098,9 +1039,6 @@ function showBoostsModal(): void {
   };
   document.getElementById('buy-mag')!.onclick = () => {
     if (save.totalDocs >= magCost) { save.totalDocs -= magCost; save.magnetLevel += 1; persistSave(save); sfx.powerup(); syncScreens(); showBoostsModal(); }
-  };
-  document.getElementById('buy-jet')!.onclick = () => {
-    if (save.totalDocs >= jetCost) { save.totalDocs -= jetCost; save.jetpackLevel += 1; persistSave(save); sfx.powerup(); syncScreens(); showBoostsModal(); }
   };
   document.getElementById('m-close')!.onclick = closeModal;
 }

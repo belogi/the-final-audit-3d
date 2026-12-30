@@ -26,7 +26,6 @@ export interface SaveState {
   highScore: number;
   hoverboards: number;
   magnetLevel: number;
-  jetpackLevel: number;
   muted: boolean;
   char: CharacterConfig;
   leaderboard: LeaderboardEntry[];

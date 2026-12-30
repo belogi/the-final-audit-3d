@@ -29,12 +29,11 @@ export interface RunnerRig {
   leftShin: THREE.Group;
   rightShin: THREE.Group;
   briefcase: THREE.Group;
-  jetpack: THREE.Group;
   hoverboard: THREE.Group;
   magnetAura: THREE.Group;
   applyConfig: (cfg: CharacterConfig) => void;
   upgradeFromGLB: () => void;
-  animate: (t: number, mode: 'run' | 'jump' | 'slide' | 'idle' | 'jetpack' | 'hero' | 'heroLunge', speedFactor?: number) => void;
+  animate: (t: number, mode: 'run' | 'jump' | 'slide' | 'idle' | 'hero' | 'heroLunge', speedFactor?: number) => void;
 }
 
 export interface OfficerRig {
@@ -125,49 +124,6 @@ function makeBriefcase(curved: boolean): THREE.Group {
   handle.position.y = 0.15;
   addOutline(handle, 1.15, curved);
   g.add(handle);
-
-  return g;
-}
-
-function makeJetpack(curved: boolean): THREE.Group {
-  const g = new THREE.Group();
-  const redMat = makeToon({ color: 0xdc2626, curved });
-  const goldMat = makeToon({ color: 0xfacc15, curved });
-  const steelMat = makeToon({ color: 0x475569, curved });
-  const flameMat = new THREE.MeshBasicMaterial({ color: 0xffd54f });
-  const flameCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-
-  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.12), goldMat);
-  addOutline(bridge, 1.07, curved);
-  g.add(bridge);
-
-  for (const sx of [-0.15, 0.15]) {
-    const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.34, 8, 14), redMat);
-    tank.position.set(sx, 0, -0.04);
-    addOutline(tank, 1.06, curved);
-    g.add(tank);
-
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.055, 14), goldMat);
-    band.position.set(sx, 0.04, -0.04);
-    g.add(band);
-
-    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.075, 0.1, 12), steelMat);
-    nozzle.position.set(sx, -0.27, -0.04);
-    addOutline(nozzle, 1.07, curved);
-    g.add(nozzle);
-
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.42, 10), flameMat);
-    flame.rotation.x = Math.PI;
-    flame.position.set(sx, -0.52, -0.04);
-    flame.name = 'jetFlame';
-    g.add(flame);
-
-    const core = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.26, 8), flameCoreMat);
-    core.rotation.x = Math.PI;
-    core.position.set(sx, -0.45, -0.04);
-    core.name = 'jetFlame';
-    g.add(core);
-  }
 
   return g;
 }
@@ -441,12 +397,6 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
   tieSeg2.add(tieSeg3);
 
   torsoGroup.add(tieTail);
-
-  // Jetpack mounted on back
-  const jetpack = makeJetpack(curved);
-  jetpack.position.set(0, 0.28, -0.22);
-  jetpack.visible = false;
-  torsoGroup.add(jetpack);
 
   // === NECK & HEAD ===
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.08, 0.13, 12), skinShadeMat);
@@ -887,7 +837,7 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
       isSculptedGLB = true;
     }
 
-    // Full-body Suit & Dress torsos (keep jetpack, tieTail, head, arms attached to torsoGroup!)
+    // Full-body Suit & Dress torsos (keep tieTail, head, arms attached to torsoGroup!)
     const sSuit = cloneCharacterPart('RunnerTorsoSuit', runnerMatBindings, 1.03, curved, addOutline);
     const sDress = cloneCharacterPart('RunnerTorsoDress', runnerMatBindings, 1.03, curved, addOutline);
     if (sSuit && sDress) {
@@ -1019,7 +969,7 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
 
   function animate(
     t: number,
-    mode: 'run' | 'jump' | 'slide' | 'idle' | 'jetpack' | 'hero' | 'heroLunge',
+    mode: 'run' | 'jump' | 'slide' | 'idle' | 'hero' | 'heroLunge',
     speedFactor = 1
   ): void {
     const ph = t * 11.5 * speedFactor;
@@ -1154,20 +1104,6 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
       rightLeg.shin.rotation.x = 0.95;
       leftArm.pivot.rotation.set(0.35, 0, -0.4);
       rightArm.pivot.rotation.set(0.25, 0, 0.4);
-    } else if (mode === 'jetpack') {
-      body.position.y = Math.sin(t * 6) * 0.08;
-      body.rotation.x = 0.62;
-      leftLeg.pivot.rotation.x = -0.25 + Math.sin(t * 8) * 0.12;
-      rightLeg.pivot.rotation.x = -0.15 - Math.sin(t * 8) * 0.12;
-      leftLeg.shin.rotation.x = 0.35;
-      rightLeg.shin.rotation.x = 0.25;
-      leftArm.pivot.rotation.set(-0.4, 0, -0.3);
-      rightArm.pivot.rotation.set(-0.2, 0, 0.32);
-      jetpack.traverse((child) => {
-        if (child.name === 'jetFlame') {
-          child.scale.y = 0.8 + Math.random() * 0.55;
-        }
-      });
     }
 
     // Subtle ponytail bounce
@@ -1208,7 +1144,6 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     leftShin: leftLeg.shin,
     rightShin: rightLeg.shin,
     briefcase,
-    jetpack,
     hoverboard,
     magnetAura,
     applyConfig,

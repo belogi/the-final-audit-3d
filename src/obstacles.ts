@@ -9,7 +9,7 @@ import {
 import { cloneObstacleModel } from './assets';
 
 export type ObstacleKind = 'barrier' | 'van' | 'tram' | 'bike';
-export type PickupKind = 'doc' | 'magnet' | 'jetpack';
+export type PickupKind = 'doc' | 'magnet';
 
 let barrierTexCache: THREE.CanvasTexture | null = null;
 let docTexCache: THREE.CanvasTexture | null = null;
@@ -488,41 +488,24 @@ export function createPickupMesh(kind: PickupKind): THREE.Group {
     return g;
   }
 
-  if (kind === 'magnet') {
-    const redMat = makeToon({ color: 0xef4444, emissive: 0x7f1d1d, emissiveIntensity: 0.25 });
-    const silverMat = makeToon({ color: 0xe2e8f0, emissive: 0x94a3b8, emissiveIntensity: 0.2 });
+  // Magnet Pickup
+  const redMat = makeToon({ color: 0xef4444, emissive: 0x7f1d1d, emissiveIntensity: 0.25 });
+  const silverMat = makeToon({ color: 0xe2e8f0, emissive: 0x94a3b8, emissiveIntensity: 0.2 });
 
-    const arc = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.11, 10, 18, Math.PI), redMat);
-    addOutline(arc, 1.07);
-    g.add(arc);
+  const arc = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.11, 10, 18, Math.PI), redMat);
+  addOutline(arc, 1.07);
+  g.add(arc);
 
-    for (const sx of [-0.32, 0.32]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.22, 10), redMat);
-      leg.position.set(sx, -0.11, 0);
-      addOutline(leg, 1.07);
-      g.add(leg);
+  for (const sx of [-0.32, 0.32]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.22, 10), redMat);
+    leg.position.set(sx, -0.11, 0);
+    addOutline(leg, 1.07);
+    g.add(leg);
 
-      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.12, 10), silverMat);
-      tip.position.set(sx, -0.26, 0);
-      addOutline(tip, 1.07);
-      g.add(tip);
-    }
-    return g;
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.12, 10), silverMat);
+    tip.position.set(sx, -0.26, 0);
+    addOutline(tip, 1.07);
+    g.add(tip);
   }
-
-  // Jetpack Pickup
-  const redMat = makeToon({ color: 0xdc2626, emissive: 0x7f1d1d, emissiveIntensity: 0.2 });
-  const goldMat = makeToon({ color: 0xfacc15, emissive: 0xb45309, emissiveIntensity: 0.25 });
-  for (const sx of [-0.18, 0.18]) {
-    const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.42, 8, 12), redMat);
-    tank.position.x = sx;
-    addOutline(tank, 1.07);
-    g.add(tank);
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 12), goldMat);
-    band.position.set(sx, 0.05, 0);
-    g.add(band);
-  }
-  const mid = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.14), goldMat);
-  g.add(mid);
   return g;
 }

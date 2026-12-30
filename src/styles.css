@@ -685,7 +685,6 @@ html, body {
   font-size: 17px;
 }
 .magnet-bg { background: #dc2626; }
-.jet-bg { background: #f59e0b; }
 .board-bg { background: #0284c7; }
 
 .pu-track {
@@ -703,7 +702,6 @@ html, body {
   transition: width 0.08s linear;
 }
 .magnet-fill { background: linear-gradient(90deg, #ef4444, #fde047); }
-.jet-fill { background: linear-gradient(90deg, #f59e0b, #fef08a); }
 .board-fill { background: linear-gradient(90deg, #38bdf8, #a7f3d0); }
 
 .hud-bottom {

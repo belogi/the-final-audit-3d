@@ -85,10 +85,8 @@ export interface GamlaStanWorld {
   chunks: THREE.Group[];
   flags: THREE.Mesh[];
   clouds: THREE.Group[];
-  ferry: THREE.Group;
-  water: THREE.Mesh;
   vista: THREE.Group;
-  update: (dt: number, speed: number, time: number, playerY: number) => void;
+  update: (dt: number, speed: number, time: number) => void;
   reset: () => void;
 }
 
@@ -832,35 +830,13 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   vista.position.set(-21.5, -4.3, -130);
   scene.add(vista);
 
-  // === RIDDARFJÄRDEN WATER & FERRY (Visible during Rooftop Jetpack flight!) ===
-  const water = new THREE.Mesh(
-    new THREE.PlaneGeometry(180, 260),
-    makeToon({ color: 0x3b8ec7, curved: false, emissive: 0x164e63, emissiveIntensity: 0.15 })
-  );
-  water.rotation.x = -Math.PI / 2;
-  water.position.set(62, -1.8, -60);
-  scene.add(water);
-
-  const ferry = new THREE.Group();
-  const hull = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.6, 13), makeToon({ color: 0xf8fafc, curved: false }));
-  addOutline(hull, 1.04, false);
-  ferry.add(hull);
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(3.5, 1.4, 8.5), makeToon({ color: 0xfefce8, curved: false }));
-  deck.position.set(0, 1.4, -0.5);
-  ferry.add(deck);
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.35, 13.1), makeToon({ color: 0x006aa7, curved: false }));
-  stripe.position.y = 0.2;
-  ferry.add(stripe);
-  ferry.position.set(42, -1.0, -72);
-  scene.add(ferry);
-
   function reset(): void {
     for (let i = 0; i < chunks.length; i++) {
       chunks[i].position.z = 18 - i * CHUNK_LENGTH;
     }
   }
 
-  function update(dt: number, speed: number, time: number, playerY: number): void {
+  function update(dt: number, speed: number, time: number): void {
     const totalLen = NUM_CHUNKS * CHUNK_LENGTH;
     for (const ch of chunks) {
       ch.position.z += speed * dt;
@@ -873,13 +849,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     for (const fl of flags) {
       fl.rotation.y = Math.sin(time * 4.2 + (fl.userData.phase as number)) * 0.18;
     }
-
-    // Water & ferry only visible during rooftop jetpack flight (keeps horizon clean on street)
-    water.visible = playerY > 3.5;
-    ferry.visible = playerY > 3.5;
-    ferry.position.z += dt * (playerY > 3 ? 6 : 2.5);
-    if (ferry.position.z > -15) ferry.position.z = -125;
   }
 
-  return { chunks, flags, clouds, ferry, water, vista, update, reset };
+  return { chunks, flags, clouds, vista, update, reset };
 }
