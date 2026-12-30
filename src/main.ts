@@ -67,7 +67,7 @@ composer.addPass(new OutputPass());
 const ColorGradeShader = {
   uniforms: {
     tDiffuse: { value: null },
-    uSat: { value: 1.08 },
+    uSat: { value: 1.03 },
     uVignette: { value: 0.12 },
   },
   vertexShader: `
@@ -255,31 +255,31 @@ function makeDustTexture(): THREE.CanvasTexture {
 const dustTex = makeDustTexture();
 
 function spawnDustPuff(x: number, y: number, z: number, baseScale = 1.0): void {
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 2; i++) {
     const mat = new THREE.SpriteMaterial({
       map: dustTex,
-      color: 0xe9dcc2,
+      color: 0xfbf4e4,
       transparent: true,
-      opacity: 0.30,
+      opacity: 0.42,
       depthWrite: false,
     });
     const sprite = new THREE.Sprite(mat);
     sprite.position.set(
-      x + (Math.random() - 0.5) * 0.48,
-      y + 0.16 + Math.random() * 0.18,
-      z + 0.16 + Math.random() * 0.34
+      x + (Math.random() - 0.5) * 0.34,
+      y + 0.12 + Math.random() * 0.12,
+      z + 0.18 + Math.random() * 0.24
     );
-    const s = baseScale * (0.42 + Math.random() * 0.24);
+    const s = baseScale * (0.40 + Math.random() * 0.20);
     sprite.scale.set(s, s, 1);
     scene.add(sprite);
-    const maxLife = 0.52 + Math.random() * 0.22;
+    const maxLife = 0.32 + Math.random() * 0.08;
     dustPuffs.push({
       mesh: sprite,
       mat,
       vel: new THREE.Vector3(
-        (Math.random() - 0.5) * 1.15,
-        0.55 + Math.random() * 0.55,
-        2.0 + Math.random() * 1.4
+        (Math.random() - 0.5) * 0.85,
+        0.42 + Math.random() * 0.40,
+        2.2 + Math.random() * 1.2
       ),
       life: maxLife,
       maxLife,
@@ -399,17 +399,17 @@ function spawnOpeningSpectacle(): void {
 function spawnConceptLayout(): void {
   // Exact travel distance over 75 frames at dt=1/60 starting speed=20 (+0.38/s) ≈ 25.3m
   const lead = 25.3;
-  // Prominent hero foreground document fluttering diagonally between runner and barrier
-  addPickup('doc', 0, 0.56, -1.65 - lead, 0.3, 0.12, -0.22, 0.30, 0.52, 1.20);
-  // Unbroken curving S-ribbon of 14 tilted flying tax documents down open center lane
-  for (let i = 0; i < 14; i++) {
-    const t = i / 13;
-    const zTarget = -3.6 - t * 32.0;
-    const curveX = 0.28 + Math.sin(t * Math.PI * 0.85) * 0.22 - t * 0.24;
-    const yArc = 0.66 + Math.sin(t * Math.PI) * 0.28;
-    const rZ = (Math.random() - 0.5) * 0.84;
-    const rY = (Math.random() - 0.5) * 1.0;
-    const rX = 0.42 + Math.random() * 0.33;
+  // Crisp hero foreground document fluttering in open lower-center cobbles clear of barrier
+  addPickup('doc', 0, 0.50, -0.95 - lead, 0.3, -0.05, -0.26, 0.28, 0.46, 1.04);
+  // Airy curving S-ribbon of 11 spaced fluttering tax documents down open center lane
+  for (let i = 0; i < 11; i++) {
+    const t = i / 10;
+    const zTarget = -3.8 - t * 30.2;
+    const curveX = 0.14 + Math.sin(t * Math.PI * 0.85) * 0.18 - t * 0.20;
+    const yArc = 0.58 + Math.sin(t * Math.PI) * 0.24;
+    const rZ = (Math.random() - 0.5) * 0.78;
+    const rY = (Math.random() - 0.5) * 0.92;
+    const rX = 0.38 + Math.random() * 0.30;
     addPickup('doc', 0, yArc, zTarget - lead, i * 0.42, curveX, rZ, rY, rX);
   }
   // Barrier large in right foreground lane, yellow van visible further down right lane
@@ -482,9 +482,9 @@ function resetRun(): void {
   invulnTimer = 0;
   shakeTimer = 0;
   hitstopTimer = 0;
-  runner.root.scale.setScalar(1.12);
-  officer.root.scale.setScalar(1);
-  officerOffsetZ = 1.85;
+  runner.root.scale.setScalar(1.20);
+  officer.root.scale.setScalar(1.12);
+  officerOffsetZ = 2.25;
   waveTimer = 2.4;
   pickupTimer = 1.6;
   if (SHOT === 'gameplay') spawnConceptLayout();
@@ -581,30 +581,31 @@ function update(dt: number): void {
 
   if (screen === 'title') {
     world.update(dt, 4.5, time);
+    world.setLaneLinesVisible(false);
     // Keep title road clean and unobstructed (no floating gameplay pickups!)
     if (pickups.length > 0 || obstacles.length > 0) {
       clearEntities();
     }
 
-    // Large foreground Runner in concept hero lunge pose flanking PLAY & CHARACTER buttons cleanly!
-    runner.root.position.set(-2.30, 0, 2.65);
-    runner.root.rotation.set(0, 0.36, 0);
+    // Large foreground Runner in dynamic 3/4 hero lunge flanking PLAY & CHARACTER buttons cleanly!
+    runner.root.position.set(-1.86, 0, 2.68);
+    runner.root.rotation.set(0, 0.50, 0);
     runner.root.scale.setScalar(1.24);
     runner.hoverboard.visible = false;
     runner.magnetAura.visible = false;
     runner.animate(time, 'heroLunge', 1);
 
-    officer.root.position.set(1.62, 0, -0.35);
-    officer.root.rotation.set(0, -0.16, 0);
-    officer.root.scale.setScalar(1.1);
+    officer.root.position.set(1.52, 0, 0.15);
+    officer.root.rotation.set(0, -0.24, 0);
+    officer.root.scale.setScalar(1.18);
     officer.animate(time, 'shake');
 
     runnerContactAO.visible = true;
-    runnerContactAO.position.set(-2.30, 0.018, 2.65);
+    runnerContactAO.position.set(-1.86, 0.015, 2.68);
     runnerContactAO.scale.setScalar(1.24);
     officerContactAO.visible = true;
-    officerContactAO.position.set(1.62, 0.018, -0.35);
-    officerContactAO.scale.setScalar(1.1);
+    officerContactAO.position.set(1.52, 0.015, 0.15);
+    officerContactAO.scale.setScalar(1.18);
 
     camera.position.set(0, 1.92, 7.2);
     camera.lookAt(0, 1.58, -18);
@@ -613,6 +614,7 @@ function update(dt: number): void {
 
   if (screen === 'character') {
     world.update(dt, 2.2, time);
+    world.setLaneLinesVisible(true);
     const wide = window.innerWidth >= 780;
     // Center character cleanly inside the LEFT stage area on desktop!
     runner.root.position.set(0, 0, 0);
@@ -679,6 +681,7 @@ function update(dt: number): void {
 
   // World scroll & ambient animation
   world.update(dt, speed, time);
+  world.setLaneLinesVisible(true);
 
   // Spawn waves (skipped in deterministic concept screenshot mode)
   if (SHOT !== 'gameplay') {
@@ -806,7 +809,7 @@ function update(dt: number): void {
   runner.root.position.set(visualRunnerX, playerY, PLAYER_Z);
   runner.root.rotation.y = Math.PI - 0.28 + laneLean; // 3/4 away-right diagonal sprint toward vanishing point!
   runner.root.rotation.z = -laneLean * 0.45;
-  runner.root.scale.setScalar(1.12);
+  runner.root.scale.setScalar(1.20);
   runner.hoverboard.visible = boardTimer > 0;
   runner.magnetAura.visible = magnetTimer > 0;
   runner.root.visible = invulnTimer <= 0 || Math.floor(time * 16) % 2 === 0;
@@ -819,10 +822,11 @@ function update(dt: number): void {
   officer.root.position.x += (officerTargetX - officer.root.position.x) * Math.min(1, dt * 8);
   officer.root.position.y = 0;
   officer.root.position.z = officerOffsetZ;
+  officer.root.scale.setScalar(1.12);
   const dxOff = visualRunnerX - officer.root.position.x;
   const dzOff = PLAYER_Z - officer.root.position.z;
   const rawAngle = Math.atan2(dxOff, dzOff); // ≈ -2.6 rad (back-right) when runner is ahead-right
-  const offTurn = Math.max(-0.42, Math.min(0.42, Math.atan2(Math.sin(rawAngle - Math.PI), Math.cos(rawAngle - Math.PI))));
+  const offTurn = Math.max(-0.24, Math.min(0.24, Math.atan2(Math.sin(rawAngle - Math.PI), Math.cos(rawAngle - Math.PI))));
   const desiredOffYaw = Math.PI + offTurn;
   if (SHOT === 'gameplay' && shotFrame === 0) {
     officer.root.rotation.y = desiredOffYaw;
@@ -833,19 +837,19 @@ function update(dt: number): void {
 
   // Ground contact-AO shadow discs
   runnerContactAO.visible = true;
-  runnerContactAO.position.set(visualRunnerX, 0.018, PLAYER_Z);
-  runnerContactAO.scale.setScalar(1.12 * Math.max(0.38, 1.0 - playerY * 0.22));
+  runnerContactAO.position.set(visualRunnerX, 0.015, PLAYER_Z);
+  runnerContactAO.scale.setScalar(1.20 * Math.max(0.38, 1.0 - playerY * 0.22));
   officerContactAO.visible = true;
-  officerContactAO.position.set(officer.root.position.x, 0.018, officerOffsetZ);
-  officerContactAO.scale.setScalar(1.0);
+  officerContactAO.position.set(officer.root.position.x, 0.015, officerOffsetZ);
+  officerContactAO.scale.setScalar(1.12);
 
-  // Soft warm footstep dust sprite puffs kicking up behind Officer & Runner heels (clear of shoes!)
+  // Clean sunlit cream footstep puffs kicking up behind Officer & Runner heels (clear of shoes!)
   dustSpawnTimer -= dt;
   if (dustSpawnTimer <= 0) {
-    dustSpawnTimer = 0.075;
-    spawnDustPuff(officer.root.position.x + 0.30, 0.02, officerOffsetZ + 0.40, 1.25);
+    dustSpawnTimer = 0.085;
+    spawnDustPuff(officer.root.position.x + 0.24, 0.02, officerOffsetZ + 0.48, 0.78);
     if (playerY < 0.08 && boardTimer <= 0) {
-      spawnDustPuff(visualRunnerX - 0.05, 0.02, PLAYER_Z + 0.42, 0.85);
+      spawnDustPuff(visualRunnerX - 0.05, 0.02, PLAYER_Z + 0.46, 0.54);
     }
   }
   for (let i = dustPuffs.length - 1; i >= 0; i--) {
@@ -853,9 +857,9 @@ function update(dt: number): void {
     dp.life -= dt;
     dp.mesh.position.addScaledVector(dp.vel, dt);
     const prog = 1 - Math.max(0, dp.life / dp.maxLife);
-    const sz = dp.baseScale * (0.75 + prog * 1.45);
+    const sz = dp.baseScale * (0.72 + prog * 1.15);
     dp.mesh.scale.set(sz, sz, 1);
-    dp.mat.opacity = 0.30 * (1 - prog) * (1 - prog);
+    dp.mat.opacity = 0.50 * (1 - prog) * (1 - prog);
     if (dp.life <= 0) {
       scene.remove(dp.mesh);
       dp.mat.dispose();
@@ -863,12 +867,12 @@ function update(dt: number): void {
     }
   }
 
-  // Camera tracking (Subway Surfers chase height)
+  // Camera tracking (Subway Surfers chase height, gently closer for heroic presence!)
   const sx = shakeTimer > 0 ? (Math.random() - 0.5) * 0.36 : 0;
   const sy = shakeTimer > 0 ? (Math.random() - 0.5) * 0.28 : 0;
   const camFollowX = visualRunnerX * 0.35;
-  camera.position.set(camFollowX + sx, 2.6 + playerY * 0.3 + sy, 7.2);
-  camera.lookAt(camFollowX * 0.85 - 0.95, 1.15 + playerY * 0.2, -14);
+  camera.position.set(camFollowX + sx, 2.38 + playerY * 0.3 + sy, 6.45);
+  camera.lookAt(camFollowX * 0.85 - 0.92, 1.12 + playerY * 0.2, -14);
 
   updateHud();
 }

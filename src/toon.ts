@@ -9,12 +9,12 @@ let sharedGradientMap: THREE.DataTexture | null = null;
 
 export function getToonGradient(): THREE.DataTexture {
   if (sharedGradientMap) return sharedGradientMap;
-  // Soft 4-band storybook cel ramp (warm gentle shadow -> mid -> bright highlight)
+  // Airy warm golden-sunlit vs cool blue-violet shadow 4-band storybook cel ramp
   const data = new Uint8Array([
-    160, 160, 160, 255,
-    196, 196, 196, 255,
-    226, 226, 226, 255,
-    255, 255, 255, 255,
+    148, 158, 184, 255, // cool blue-violet Stockholm shadow
+    190, 194, 206, 255, // mid-shadow
+    228, 226, 222, 255, // warm midtone
+    255, 253, 246, 255, // golden sunlit highlight
   ]);
   const tex = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
   tex.minFilter = THREE.LinearFilter;
@@ -101,18 +101,18 @@ const outlineMatStraight = new THREE.MeshBasicMaterial({
 });
 
 const softBuildingOutlineMat = new THREE.MeshBasicMaterial({
-  color: 0x4b3a30,
+  color: 0x352822,
   side: THREE.BackSide,
   transparent: true,
-  opacity: 0.42,
+  opacity: 0.62,
 });
 applyWorldCurve(softBuildingOutlineMat, 'outline_soft_curved');
 
 const softBuildingOutlineStraight = new THREE.MeshBasicMaterial({
-  color: 0x4b3a30,
+  color: 0x352822,
   side: THREE.BackSide,
   transparent: true,
-  opacity: 0.42,
+  opacity: 0.62,
 });
 
 export function addOutline(
@@ -159,41 +159,54 @@ function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCo
 
 export function createCobbleTexture(): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(512, 512);
-  // Warm sandstone mortar matching Gamla Stan concept art
-  ctx.fillStyle = '#857868';
+  // Calm warm sandstone mortar matching Gamla Stan concept art
+  ctx.fillStyle = '#9c907f';
   ctx.fillRect(0, 0, 512, 512);
 
-  const rows = 14;
+  // Subtle organic mortar patches
+  for (let m = 0; m < 18; m++) {
+    const hm = Math.sin(m * 71.3 + 4.1) * 19381.7;
+    const fm = hm - Math.floor(hm);
+    const hm2 = Math.sin(m * 43.9 + 9.2) * 12941.3;
+    const fm2 = hm2 - Math.floor(hm2);
+    ctx.fillStyle = m % 2 === 0 ? 'rgba(138, 126, 110, 0.14)' : 'rgba(170, 158, 140, 0.12)';
+    ctx.beginPath();
+    ctx.ellipse(fm * 512, fm2 * 512, 40 + fm * 55, 32 + fm2 * 48, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const rows = 12;
   const rowH = 512 / rows;
-  const shades = ['#b8a68e', '#a99880', '#c2b39c', '#9e8e78', '#b3a08a', '#c9bba3'];
+  const shades = ['#bfb39e', '#b4a793', '#c8bca7', '#aba08d', '#b9ad99', '#cfc4b0', '#b2a694'];
 
   for (let r = 0; r < rows; r++) {
-    const cols = 9;
+    const cols = 11;
     const colW = 512 / cols;
-    const shift = (r % 2) * (colW * 0.5);
-    for (let k = -1; k <= cols; k++) {
-      // Deterministic pseudo-random ±15% jitter per stone
+    const shift = (r % 2) * (colW * 0.48) + ((r % 3) - 1) * (colW * 0.12);
+    for (let k = -1; k <= cols + 1; k++) {
+      // Higher organic size jitter (±22% width, ±14% height)
       const hash = Math.sin(r * 127.1 + (k + 12) * 311.7) * 43758.5453;
       const frac = hash - Math.floor(hash);
-      const jitterW = (frac - 0.5) * 0.14 * colW;
+      const jitterW = (frac - 0.5) * 0.44 * colW;
       const hash2 = Math.sin(r * 269.5 + (k + 12) * 183.3) * 29432.1234;
       const frac2 = hash2 - Math.floor(hash2);
+      const jitterH = (frac2 - 0.5) * 0.28 * rowH;
       const x = k * colW + shift + 2.5 - jitterW * 0.5;
-      const y = r * rowH + 2.5 + (frac2 - 0.5) * 2.0;
-      const w = colW - 5.0 + jitterW;
-      const h = rowH - 5.0;
-      ctx.fillStyle = shades[(r * 7 + (k + 14) * 3 + Math.floor(frac * 6)) % shades.length];
+      const y = r * rowH + 2.5 - jitterH * 0.5;
+      const w = Math.max(12, colW - 5.2 + jitterW);
+      const h = Math.max(12, rowH - 5.2 + jitterH);
+      ctx.fillStyle = shades[(r * 7 + (k + 14) * 3 + Math.floor(frac * shades.length)) % shades.length];
       ctx.beginPath();
-      ctx.roundRect(x, y, Math.max(8, w), Math.max(8, h), 8);
+      ctx.roundRect(x, y, w, h, 10);
       ctx.fill();
-      // Subtle top-left highlight & bottom-right bevel shadow
-      ctx.fillStyle = 'rgba(255, 248, 232, 0.22)';
+      // Gentle top-left highlight & bottom-right bevel shadow
+      ctx.fillStyle = 'rgba(255, 248, 232, 0.16)';
       ctx.beginPath();
-      ctx.roundRect(x + 2, y + 1.5, Math.max(4, w - 7), h * 0.34, 4);
+      ctx.roundRect(x + 2, y + 1.5, Math.max(4, w - 7), h * 0.34, 5);
       ctx.fill();
-      ctx.fillStyle = 'rgba(48, 36, 26, 0.14)';
+      ctx.fillStyle = 'rgba(42, 34, 28, 0.10)';
       ctx.beginPath();
-      ctx.roundRect(x + 4, y + h * 0.68, Math.max(4, w - 5), h * 0.28, 4);
+      ctx.roundRect(x + 4, y + h * 0.66, Math.max(4, w - 5), h * 0.28, 5);
       ctx.fill();
     }
   }
@@ -201,7 +214,7 @@ export function createCobbleTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 6);
+  tex.repeat.set(3.4, 5.2);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;

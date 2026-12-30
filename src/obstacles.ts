@@ -43,7 +43,7 @@ function getDocGlowMat(): THREE.MeshBasicMaterial {
   const mat = new THREE.MeshBasicMaterial({
     map: tex,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.48,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
@@ -471,8 +471,8 @@ export function createPickupMesh(kind: PickupKind): THREE.Group {
     const mat = makeToon({
       map: tex,
       color: 0xffffff,
-      emissive: 0xfff3c4,
-      emissiveIntensity: 0.08,
+      emissive: 0xfff8e2,
+      emissiveIntensity: 0.24,
       side: THREE.DoubleSide,
     });
     const sheetGeo = new THREE.PlaneGeometry(0.66, 0.84, 6, 8);

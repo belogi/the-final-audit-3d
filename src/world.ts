@@ -17,12 +17,12 @@ import {
 
 // Sampled Gamla Stan palette mixing warm ochre, orange, brick red, pale cream, salmon, & yellow
 const BUILDING_PALETTES: { wall: string; roof: string; awning: string; stripe?: string }[] = [
-  { wall: '#e07840', roof: '#4a4f57', awning: '#efe3c8', stripe: '#b5523b' }, // terracotta + striped cream/terracotta awning
-  { wall: '#e8b252', roof: '#5b5f66', awning: '#efe3c8' }, // golden ochre + cream canvas
-  { wall: '#c95a42', roof: '#4d525a', awning: '#efe3c8' }, // brick red + warm cream canvas
-  { wall: '#f0e0b2', roof: '#545860', awning: '#efe3c8' }, // pale cream + cream canvas
-  { wall: '#d87a6c', roof: '#4f545c', awning: '#efe3c8' }, // dusty salmon + cream canvas
-  { wall: '#edc464', roof: '#62483f', awning: '#7f3535' }, // warm yellow + single red accent canvas
+  { wall: '#d88456', roof: '#4a4f57', awning: '#efe3c8', stripe: '#b45b44' }, // warm terracotta peach + striped cream/terracotta awning
+  { wall: '#e4b664', roof: '#5b5f66', awning: '#efe3c8' }, // golden Stockholm ochre + cream canvas
+  { wall: '#c46c58', roof: '#4d525a', awning: '#efe3c8' }, // muted brick terracotta + warm cream canvas
+  { wall: '#ecdeb8', roof: '#545860', awning: '#efe3c8' }, // warm butter cream + cream canvas
+  { wall: '#d48a78', roof: '#4f545c', awning: '#efe3c8', stripe: '#b45b44' }, // dusty salmon rose + striped café awning
+  { wall: '#e6c270', roof: '#62483f', awning: '#86403d' }, // warm mustard yellow + muted burgundy canvas
 ];
 
 const WIDTH_PATTERNS = [
@@ -42,55 +42,47 @@ function createShopInteriorTexture(): THREE.CanvasTexture {
   c.width = 256;
   c.height = 192;
   const ctx = c.getContext('2d')!;
-  // Cozy golden-amber lit café/bookshop interior behind glass reflections
+  // Cozy warm-lit café depth (bright warm wood, never flat dark brown)
   const bg = ctx.createLinearGradient(0, 0, 0, 192);
-  bg.addColorStop(0.0, '#4c3420');
-  bg.addColorStop(0.45, '#b87638');
-  bg.addColorStop(0.82, '#e3a858');
-  bg.addColorStop(1.0, '#c88b42');
+  bg.addColorStop(0.0, '#382c22');
+  bg.addColorStop(0.38, '#6e5238');
+  bg.addColorStop(0.75, '#a87e52');
+  bg.addColorStop(1.0, '#8a6540');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 256, 192);
 
-  // Warm pendant lamp glow inside upper-center window
-  const glow = ctx.createRadialGradient(128, 62, 8, 128, 62, 92);
-  glow.addColorStop(0.0, 'rgba(255, 224, 146, 0.72)');
-  glow.addColorStop(0.48, 'rgba(246, 201, 120, 0.42)');
+  // Feathered warm pendant lamp glow inside upper-center window
+  const glow = ctx.createRadialGradient(128, 64, 6, 128, 64, 86);
+  glow.addColorStop(0.0, 'rgba(255, 228, 158, 0.56)');
+  glow.addColorStop(0.50, 'rgba(236, 186, 110, 0.24)');
   glow.addColorStop(1.0, 'rgba(217, 138, 60, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, 256, 192);
 
-  // Crisp café/bookshop interior silhouettes (counter, shelves, hanging lamp, bottles)
-  ctx.fillStyle = 'rgba(46, 28, 16, 0.58)';
+  // Rich interior café/bookshop silhouettes (counter, shelves, bottles, hanging lamp)
+  ctx.fillStyle = 'rgba(30, 20, 14, 0.62)';
   ctx.fillRect(0, 136, 256, 56);
-  ctx.fillRect(20, 82, 64, 54);
-  ctx.fillRect(172, 90, 62, 46);
+  ctx.fillRect(18, 80, 68, 56);
+  ctx.fillRect(170, 88, 66, 48);
   ctx.fillRect(126, 0, 3, 46);
   ctx.beginPath();
   ctx.arc(128, 52, 16, Math.PI, 0);
   ctx.fill();
-  // Subtle warm shelf highlights
-  ctx.fillStyle = 'rgba(255, 232, 168, 0.40)';
+  // Soft warm shelf accents
+  ctx.fillStyle = 'rgba(255, 226, 164, 0.24)';
   ctx.fillRect(28, 92, 14, 18);
   ctx.fillRect(48, 96, 10, 14);
   ctx.fillRect(184, 102, 16, 16);
 
-  // Crisp diagonal cool daylight sky reflection streaks over warm glass
-  ctx.fillStyle = 'rgba(208, 230, 248, 0.24)';
-  ctx.beginPath();
-  ctx.moveTo(20, 192);
-  ctx.lineTo(68, 192);
-  ctx.lineTo(148, 0);
-  ctx.lineTo(100, 0);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-  ctx.beginPath();
-  ctx.moveTo(154, 192);
-  ctx.lineTo(176, 192);
-  ctx.lineTo(240, 0);
-  ctx.lineTo(218, 0);
-  ctx.closePath();
-  ctx.fill();
+  // Soft gradient feathered sky reflection (no rigid hard-edged white stripes!)
+  const refl = ctx.createLinearGradient(0, 0, 230, 192);
+  refl.addColorStop(0.0, 'rgba(195, 222, 245, 0.22)');
+  refl.addColorStop(0.32, 'rgba(195, 222, 245, 0.08)');
+  refl.addColorStop(0.52, 'rgba(195, 222, 245, 0.0)');
+  refl.addColorStop(0.68, 'rgba(210, 232, 248, 0.14)');
+  refl.addColorStop(1.0, 'rgba(195, 222, 245, 0.0)');
+  ctx.fillStyle = refl;
+  ctx.fillRect(0, 0, 256, 192);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -102,6 +94,7 @@ export interface GamlaStanWorld {
   flags: THREE.Mesh[];
   clouds: THREE.Group[];
   vista: THREE.Group;
+  setLaneLinesVisible: (visible: boolean) => void;
   update: (dt: number, speed: number, time: number) => void;
   reset: () => void;
 }
@@ -129,37 +122,42 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   );
   scene.add(skyDome);
 
-  // === PUFFY CEL-SHADED CLOUDS (positioned right inside the visible sky wedge!) ===
+  // === FLUFFY 3-TONE STORYBOOK CLOUDS ===
   const clouds: THREE.Group[] = [];
-  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xf3f7fb, fog: false });
-  const cloudShadeMat = new THREE.MeshBasicMaterial({ color: 0xc9dcef, fog: false });
+  const cloudTopMat = new THREE.MeshBasicMaterial({ color: 0xfafcff, fog: false });
+  const cloudMidMat = new THREE.MeshBasicMaterial({ color: 0xeaf2fa, fog: false });
+  const cloudShadeMat = new THREE.MeshBasicMaterial({ color: 0xbdd4ec, fog: false });
   function makeCloud(scaleX: number, scaleY: number): THREE.Group {
     const cg = new THREE.Group();
-    const parts: [number, number, number, number][] = [
-      [-2.8, -0.2, 0, 1.9],
-      [-0.8, 0.9, 0.2, 2.5],
-      [1.3, 0.5, 0.1, 2.3],
-      [3.1, -0.25, -0.1, 1.75],
-      [0.3, -0.6, 0.3, 1.8],
+    const parts: [number, number, number, number, THREE.Material][] = [
+      [-3.5, -0.35, -0.1, 1.75, cloudMidMat],
+      [-2.1, 0.35, 0.1, 2.25, cloudTopMat],
+      [-0.5, 1.25, 0.25, 2.65, cloudTopMat],
+      [1.45, 0.85, 0.18, 2.45, cloudTopMat],
+      [3.0, 0.05, -0.05, 1.95, cloudMidMat],
+      [4.1, -0.45, -0.15, 1.45, cloudMidMat],
+      [-1.0, -0.55, 0.3, 1.95, cloudMidMat],
+      [1.2, -0.60, 0.28, 1.85, cloudMidMat],
+      [0.2, -1.05, 0.0, 2.35, cloudShadeMat],
     ];
-    for (const [x, y, z, r] of parts) {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), cloudMat);
+    for (const [x, y, z, r, mat] of parts) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), mat);
       m.position.set(x, y, z);
       cg.add(m);
     }
-    const base = new THREE.Mesh(new THREE.SphereGeometry(3.4, 12, 8), cloudShadeMat);
-    base.scale.set(1.35, 0.26, 0.65);
-    base.position.set(0.15, -1.15, 0);
+    const base = new THREE.Mesh(new THREE.SphereGeometry(3.8, 12, 8), cloudShadeMat);
+    base.scale.set(1.42, 0.24, 0.65);
+    base.position.set(0.25, -1.32, 0);
     cg.add(base);
     cg.scale.set(scaleX, scaleY, 1.0);
     return cg;
   }
   // Carefully framed right in the upper-right and upper-left sky wedge next to the spire
   const cloudPositions: [number, number, number, number, number][] = [
-    [-6.2, 29.5, -128, 1.7, 1.35],   // prominent puffy cloud right of Storkyrkan spire
-    [-37.7, 27.5, -135, 1.8, 1.5],   // softer cloud left of spire
-    [-16.7, 39.0, -142, 1.55, 1.25], // high accent cloud
-    [9.3, 34.0, -138, 1.65, 1.35],   // framing cloud upper right
+    [-5.4, 29.8, -128, 1.75, 1.38],   // prominent puffy cloud right of Storkyrkan spire
+    [-38.2, 27.8, -135, 1.85, 1.52],  // softer cloud left of spire
+    [-16.2, 39.2, -142, 1.60, 1.28],  // high accent cloud
+    [9.8, 34.4, -138, 1.70, 1.38],    // framing cloud upper right
   ];
   for (const [x, y, z, sx, sy] of cloudPositions) {
     const cl = makeCloud(sx, sy);
@@ -175,7 +173,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   const sidewalkMat = makeToon({ map: paverTex, color: 0xffffff });
   const curbMat = makeToon({ color: 0xa9a49b });
   const curbTopMat = makeToon({ color: 0xc8c2b8 });
-  const laneLineMat = makeToon({ color: 0xe4dcc8, emissive: 0x000000, emissiveIntensity: 0, transparent: true, opacity: 0.72 });
+  const laneLineMat = makeToon({ color: 0xe4dcc8, emissive: 0x000000, emissiveIntensity: 0, transparent: true, opacity: 0.48 });
   const trimMat = makeToon({ color: 0xf6efe0 });
   const plinthMat = makeToon({ color: 0xb7ac98 });
   const shopGlassMat = makeToon({ map: createShopInteriorTexture(), color: 0xffffff });
@@ -332,7 +330,10 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   const sharedFlagGeo = makeFlagGeo();
 
   const flags: THREE.Mesh[] = [];
+  const laneDashes: THREE.Mesh[] = [];
   const chunks: THREE.Group[] = [];
+  const lanternGlassMat = new THREE.MeshBasicMaterial({ color: 0xf4c974, transparent: true, opacity: 0.78 });
+  const lanternCoreMat = new THREE.MeshBasicMaterial({ color: 0xffefc2 });
 
   function addWallLantern(hg: THREE.Group, faceX: number, side: number, y: number, z: number): void {
     const lg = new THREE.Group();
@@ -356,7 +357,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     if (side < 0) scroll.scale.x = -1;
     lg.add(scroll);
 
-    // 4-sided dark-framed lantern cage + warm glass + pyramid cap
+    // 4-sided dark-framed lantern cage + translucent amber glass + warm candle core
     const lx = -side * 0.68;
     const cap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.18, 4), ironMat);
     cap.rotation.y = Math.PI / 4;
@@ -367,10 +368,24 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     finial.position.set(lx, 0.13, 0);
     lg.add(finial);
 
-    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.095, 0.30, 4), lampGlowMat);
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.095, 0.30, 4), lanternGlassMat);
     glass.rotation.y = Math.PI / 4;
     glass.position.set(lx, -0.18, 0);
     lg.add(glass);
+
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), lanternCoreMat);
+    core.position.set(lx, -0.19, 0);
+    lg.add(core);
+
+    // 4 vertical wrought-iron corner cage ribs around glass
+    for (let ci = 0; ci < 4; ci++) {
+      const ang = (ci * Math.PI) / 2;
+      const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.010, 0.31, 4), ironMat);
+      rib.position.set(lx + Math.cos(ang) * 0.112, -0.18, Math.sin(ang) * 0.112);
+      rib.rotation.z = Math.cos(ang) * -0.10;
+      rib.rotation.x = Math.sin(ang) * 0.10;
+      lg.add(rib);
+    }
 
     const bot = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.1, 4), ironMat);
     bot.rotation.x = Math.PI;
@@ -392,10 +407,13 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.12, 8), ironMat);
     collar.position.set(px, 4.45, z);
     cg.add(collar);
-    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.12, 0.42, 4), lampGlowMat);
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.12, 0.42, 4), lanternGlassMat);
     glass.rotation.y = Math.PI / 4;
     glass.position.set(px, 4.72, z);
     cg.add(glass);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.072, 8, 8), lanternCoreMat);
+    core.position.set(px, 4.72, z);
+    cg.add(core);
     const cap = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.24, 4), ironMat);
     cap.rotation.y = Math.PI / 4;
     cap.position.set(px, 5.02, z);
@@ -404,7 +422,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
 
   const bushDarkMat = makeToon({ color: 0x357540 });
 
-  function buildHouse(side: number, w: number, seed: number): THREE.Group {
+  function buildHouse(side: number, w: number, seed: number, forceHeroCafe = false): THREE.Group {
     const hg = new THREE.Group();
     const pIdx = Math.abs(seed) % BUILDING_PALETTES.length;
     // 3 or 4 total floors: ground floor 3.4m + 2.7m per upper floor so slate roofs, gables & chimneys show in sky wedge!
@@ -636,12 +654,12 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     }
 
     // === ORNATE WALL-BRACKET LANTERN (prominent on left foreground & alternating right houses) ===
-    if (Math.abs(seed) % 2 === 0 || (side < 0 && Math.abs(seed) % 3 === 1)) {
+    if (forceHeroCafe || Math.abs(seed) % 2 === 0 || (side < 0 && Math.abs(seed) % 3 === 1)) {
       addWallLantern(hg, faceX, side, 4.15, -w * 0.02);
     }
 
     // === SIDEWALK CAFÉ BISTRO SET OR CLUSTERED POTTED PLANT ===
-    const wantCafe = Math.abs(seed) % 3 === 1 || (side < 0 && Math.abs(seed) % 3 !== 0);
+    const wantCafe = forceHeroCafe || Math.abs(seed) % 3 === 1 || (side < 0 && Math.abs(seed) % 3 !== 0);
     if (!wantCafe && Math.abs(seed) % 3 === 0) {
       const potX = faceX - side * 0.72;
       const potZ = -w * 0.02;
@@ -758,12 +776,13 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
       cg.add(curbAO);
     }
 
-    // White dashed lane dividers (3 per chunk, refined 60% width)
+    // White dashed lane dividers (3 per chunk, refined 60% width — hidden on title screen)
     for (const lx of [-LANE_WIDTH * 0.5, LANE_WIDTH * 0.5]) {
       for (const lz of [-6, 0, 6]) {
         const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.108, 2.35), laneLineMat);
         dash.rotation.x = -Math.PI / 2;
         dash.position.set(lx, 0.016, lz);
+        laneDashes.push(dash);
         cg.add(dash);
       }
     }
@@ -783,7 +802,8 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
         zCursor += w;
         const seed = idx * 7 + h * 3 + (side > 0 ? 2 : 0);
         const stagger = ((seed % 3) - 1) * 0.14;
-        const house = buildHouse(side, w, seed);
+        const forceHeroCafe = idx <= 3 && side < 0;
+        const house = buildHouse(side, w, seed, forceHeroCafe);
         house.position.set(side * (ROAD_HALF_WIDTH + 6.2 + stagger), 0, zCenter);
         cg.add(house);
       }
@@ -802,6 +822,8 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   // === GROUNDED NON-BENT STORKYRKAN + TOWN VISTA (light aerial perspective haze) ===
   const vista = new THREE.Group();
   const towerBrick = makeToon({ color: hazeMix('#c98666', 0.18), curved: false });
+  const towerTrimMat = makeToon({ color: hazeMix('#f4ece0', 0.18), curved: false });
+  const louverMat = makeToon({ color: hazeMix('#2b333d', 0.16), curved: false });
   const copperGreen = makeToon({ color: hazeMix('#4a9d82', 0.16), curved: false });
   const copperLight = makeToon({ color: hazeMix('#5eb89b', 0.14), curved: false });
   const goldCrossMat = makeToon({ color: hazeMix('#e8b842', 0.12), curved: false });
@@ -813,63 +835,84 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   addSoftOutline(tower, 1.012, false);
   vista.add(tower);
 
+  // Subtle vertical corner pilasters & warm cream cornice below copper belfry roof
+  for (const sx of [-3.65, 3.65]) {
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(0.55, 22, 0.55), towerTrimMat);
+    pil.position.set(sx, 15.0, 3.65);
+    vista.add(pil);
+  }
+  const towerCornice = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.85, 8.2), towerTrimMat);
+  towerCornice.position.set(0, 25.8, 0);
+  addSoftOutline(towerCornice, 1.012, false);
+  vista.add(towerCornice);
+
+  // Dark arched belfry louver openings beneath clock
+  for (const lx of [-1.75, 1.75]) {
+    const archRect = new THREE.Mesh(new THREE.BoxGeometry(1.45, 2.8, 0.24), louverMat);
+    archRect.position.set(lx, 17.6, 3.74);
+    vista.add(archRect);
+    const archTop = new THREE.Mesh(new THREE.CylinderGeometry(0.725, 0.725, 0.24, 12), louverMat);
+    archTop.rotation.x = Math.PI / 2;
+    archTop.position.set(lx, 19.0, 3.74);
+    vista.add(archTop);
+  }
   // Subtle smaller clock face near belfry
   const clockTex = createStorkyrkanClockTexture();
   const clock = new THREE.Mesh(
     new THREE.CircleGeometry(1.45, 24),
     makeToon({ map: clockTex, color: hazeMix('#ffffff', 0.10), curved: false })
   );
-  clock.position.set(0, 21.6, 3.8);
+  clock.position.set(0, 22.3, 3.8);
   vista.add(clock);
 
   // Ornate multi-tiered copper-green spire + lantern
-  const belfry = new THREE.Mesh(new THREE.ConeGeometry(5.2, 5.2, 4), copperGreen);
+  const belfry = new THREE.Mesh(new THREE.ConeGeometry(5.35, 5.4, 4), copperGreen);
   belfry.rotation.y = Math.PI / 4;
-  belfry.position.set(0, 28.4, 0);
+  belfry.position.set(0, 28.6, 0);
   addSoftOutline(belfry, 1.015, false);
   vista.add(belfry);
 
   const lanternBase = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.55, 4.6, 8), copperGreen);
-  lanternBase.position.set(0, 32.8, 0);
+  lanternBase.position.set(0, 33.0, 0);
   vista.add(lanternBase);
 
-  const lanternTrim = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 0.45, 8), makeToon({ color: hazeMix('#f4ece0', 0.18), curved: false }));
-  lanternTrim.position.set(0, 35.1, 0);
+  const lanternTrim = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 0.45, 8), towerTrimMat);
+  lanternTrim.position.set(0, 35.3, 0);
   vista.add(lanternTrim);
 
   const lanternTop = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 2.05, 4.0, 8), copperLight);
-  lanternTop.position.set(0, 37.2, 0);
+  lanternTop.position.set(0, 37.4, 0);
   vista.add(lanternTop);
 
   const needle = new THREE.Mesh(new THREE.ConeGeometry(1.6, 14.5, 8), copperLight);
-  needle.position.set(0, 46.2, 0);
+  needle.position.set(0, 46.4, 0);
   vista.add(needle);
 
   const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.4, 0.32), goldCrossMat);
-  crossV.position.set(0, 54.0, 0);
+  crossV.position.set(0, 54.2, 0);
   vista.add(crossV);
   const crossH = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.32, 0.32), goldCrossMat);
-  crossH.position.set(0, 54.5, 0);
+  crossH.position.set(0, 54.7, 0);
   vista.add(crossH);
 
   // Secondary smaller copper spire left of centre (matches concept background!)
-  const secTower = new THREE.Mesh(new THREE.BoxGeometry(4.4, 24, 4.4), makeToon({ color: hazeMix('#d6c6ac', 0.22), curved: false }));
+  const secTower = new THREE.Mesh(new THREE.BoxGeometry(4.4, 24, 4.4), makeToon({ color: hazeMix('#d6c6ac', 0.24), curved: false }));
   secTower.position.set(-14.5, 1.5, 8);
   vista.add(secTower);
-  const secSpire = new THREE.Mesh(new THREE.ConeGeometry(2.2, 10.5, 6), makeToon({ color: hazeMix('#5ea68f', 0.22), curved: false }));
+  const secSpire = new THREE.Mesh(new THREE.ConeGeometry(2.2, 10.5, 6), makeToon({ color: hazeMix('#5ea68f', 0.24), curved: false }));
   secSpire.position.set(-14.5, 18.6, 8);
   vista.add(secSpire);
 
-  // Closing curved row of 7 gabled Gamla Stan townhouses blocking horizon cleanly!
-  const vistaColors = ['#e0946a', '#e8c474', '#d88676', '#f0dfb4', '#c97864', '#e8b664', '#d8a692'];
+  // Closing curved row of 7 gabled Gamla Stan townhouses with pastel atmospheric haze
+  const vistaColors = ['#d8946e', '#e4c27c', '#d08e7e', '#eadcb8', '#c8806c', '#e2b66e', '#d2a290'];
   for (let i = 0; i < 7; i++) {
     const vx = -24 + i * 7.8;
     const vh = 20 + (i % 3) * 3.8;
     const vz = 9 + Math.abs(i - 3) * -2.2;
-    const hazeColorHex = hazeMix(vistaColors[i], 0.18);
+    const hazeColorHex = hazeMix(vistaColors[i], 0.30);
     const upperF = Math.max(3, Math.floor((vh - 4.0) / 2.7));
     const vMat = makeToon({
-      map: createFacadeTexture(new THREE.Color(hazeColorHex).getStyle(), upperF, 7.6, vh, i),
+      map: createFacadeTexture(new THREE.Color(hazeColorHex).getStyle(), upperF, 7.6, vh, i, i % 4),
       color: 0xffffff,
       curved: false,
     });
@@ -878,16 +921,27 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     addSoftOutline(b, 1.01, false);
     vista.add(b);
 
-    // Pitched slate gable roof cap
+    // Pitched slate gable roof cap + small stepped accent on alternating houses
     const rCap = new THREE.Mesh(new THREE.ConeGeometry(5.6, 4.2, 4), vistaRoofMat);
     rCap.rotation.y = Math.PI / 4;
     rCap.position.set(vx, vh - 2.1, vz);
     vista.add(rCap);
+    if (i % 2 === 1) {
+      const gCap = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.2, 1.2), makeToon({ color: hazeColorHex, curved: false }));
+      gCap.position.set(vx, vh - 2.6, vz + 2.6);
+      vista.add(gCap);
+    }
   }
 
   // Anchored neatly at the curve's visual vanishing point so spire crowns the street gap
   vista.position.set(-21.5, -4.3, -130);
   scene.add(vista);
+
+  function setLaneLinesVisible(visible: boolean): void {
+    for (const d of laneDashes) {
+      d.visible = visible;
+    }
+  }
 
   function reset(): void {
     for (let i = 0; i < chunks.length; i++) {
@@ -910,5 +964,5 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     }
   }
 
-  return { chunks, flags, clouds, vista, update, reset };
+  return { chunks, flags, clouds, vista, setLaneLinesVisible, update, reset };
 }

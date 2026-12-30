@@ -842,16 +842,24 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     const sDress = cloneCharacterPart('RunnerTorsoDress', runnerMatBindings, 1.03, curved, addOutline);
     if (sSuit && sDress) {
       sSuit.traverse((o) => {
-        if (o.name.startsWith('R_Collar')) {
+        if (o.name.startsWith('R_CollarWing')) {
+          o.position.z += 0.024;
+        } else if (o.name.startsWith('R_Collar')) {
           o.position.z += 0.004;
           o.scale.set(0.95, 0.72, 0.95);
         } else if (o.name.startsWith('R_ShirtV')) {
-          o.position.z += 0.018;
-          o.position.y += 0.006;
-        } else if (o.name.startsWith('R_TieKnot') || o.name.startsWith('R_TieBlade')) {
-          o.position.z += 0.018;
+          o.position.z += 0.022;
+          o.position.y += 0.004;
+          o.scale.set(0.90, 0.96, 1.0);
+        } else if (o.name.startsWith('R_TieKnot')) {
+          o.position.z += 0.036;
+          o.scale.set(0.88, 0.88, 0.88);
+        } else if (o.name.startsWith('R_TieBlade')) {
+          o.position.z += 0.038;
+          o.scale.set(1.06, 1.0, 1.0);
         } else if (o.name.startsWith('R_Lapel')) {
-          o.position.z += 0.012;
+          o.position.z += 0.032;
+          o.scale.set(1.0, 1.0, 1.0);
         }
       });
       sDress.traverse((o) => {
@@ -979,20 +987,20 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     body.scale.set(1, 1, 1);
 
     if (mode === 'heroLunge') {
-      // Dynamic concept-art Title Screen lunge: deep bent knees, forward lean, hand adjusting tie knot, briefcase swung out!
+      // Dynamic concept-art Title Screen 3/4 lunge: athletic lean, bent briefcase arm, hand adjusting tie knot!
       const bob = Math.sin(t * 2.4) * 0.02;
       body.position.y = -0.05 + bob;
-      body.rotation.set(0.20, 0.16, -0.04);
-      head.rotation.set(-0.08, -0.12 + Math.sin(t * 1.4) * 0.04, 0.03);
+      body.rotation.set(0.24, 0.22, -0.06);
+      head.rotation.set(-0.10, -0.34 + Math.sin(t * 1.4) * 0.04, 0.04);
 
       // Character's LEFT arm (+X, viewer's RIGHT): bent cleanly toward crimson tie knot without blocking tie blade
       rightArm.pivot.rotation.set(-0.78, 0.0, 0.14);
       rightArm.forearm.rotation.set(-1.38, 0.0, -0.82);
 
-      // Character's RIGHT arm (-X, viewer's LEFT): swung back-out holding leather briefcase dynamically
-      leftArm.pivot.rotation.set(0.26, 0.0, -0.52);
-      leftArm.forearm.rotation.set(-0.30, 0, 0.08);
-      briefcase.rotation.set(0.08, 0, 0.28 + Math.sin(t * 2.1) * 0.04);
+      // Character's RIGHT arm (-X, viewer's LEFT): bent elbow swinging leather briefcase dynamically
+      leftArm.pivot.rotation.set(0.38, 0.15, -0.46);
+      leftArm.forearm.rotation.set(-0.68, 0, 0.12);
+      briefcase.rotation.set(0.08, 0, 0.24 + Math.sin(t * 2.1) * 0.04);
 
       // Cleaner confident wide-stance hero lunge without bow-legged stiffness
       leftLeg.pivot.rotation.set(0.38, 0, -0.22);
@@ -1032,9 +1040,9 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     } else if (mode === 'run') {
       const s = Math.sin(ph);
       body.position.y = Math.abs(s) * 0.14;
-      body.rotation.x = 0.30; // dynamic forward sprint lean!
+      body.rotation.x = 0.36; // dynamic forward sprint lean!
       body.rotation.y = Math.sin(ph) * 0.09;
-      head.rotation.set(-0.20, Math.sin(ph * 0.5) * 0.06, 0);
+      head.rotation.set(-0.22, Math.sin(ph * 0.5) * 0.06, 0);
 
       leftLeg.pivot.rotation.x = s * 0.92;
       rightLeg.pivot.rotation.x = -s * 0.92;
@@ -1052,15 +1060,15 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
       rightArm.pivot.rotation.z = 0.28;
       rightArm.forearm.rotation.x = -1.22;
 
-      // Stream red tie ribbon cleanly over right shoulder (-X, screen-right!)
+      // Stream red tie ribbon cleanly tucked behind shoulder
       tieTail.visible = currentCfg.outfitType !== 'dress';
       if (glbTieTail) {
-        tieTail.scale.set(1.0, 1.0, 1.05);
-        tieTail.position.set(-0.07, 0.54, -0.09);
+        tieTail.scale.set(0.88, 0.88, 0.96);
+        tieTail.position.set(-0.08, 0.48, -0.12);
         tieTail.rotation.set(
-          0.10 + Math.sin(ph * 1.5) * 0.08,
-          0.18 + Math.sin(ph * 1.2) * 0.12,
-          0.02 + Math.cos(ph) * 0.06
+          0.28 + Math.sin(ph * 1.5) * 0.08,
+          0.36 + Math.sin(ph * 1.2) * 0.12,
+          -0.12 + Math.cos(ph) * 0.06
         );
       } else {
         tieTail.scale.set(1.15, 1.0, 1.32);
@@ -1447,13 +1455,13 @@ export function createOfficerRig(curved = true): OfficerRig {
       titleClipboard.visible = true;
 
       body.position.y = 0.02 + Math.abs(Math.sin(t * 7.5)) * 0.05;
-      body.rotation.set(0.18, -0.06, 0);
-      // Officer's RIGHT arm (-X, viewer's LEFT): raised high shaking angry clenched fist!
-      leftArm.pivot.rotation.set(-1.95 + Math.sin(t * 12) * 0.14, 0, -0.52);
-      leftArm.forearm.rotation.set(-0.92, 0, 0.22);
-      // Officer's LEFT arm (+X, viewer's RIGHT): raised high holding AUDIT clipboard beside head!
-      rightArm.pivot.rotation.set(-1.72 + Math.sin(t * 6) * 0.06, 0.12, 0.42);
-      rightArm.forearm.rotation.set(-0.62, 0.08, -0.08);
+      body.rotation.set(0.28, -0.08, 0);
+      // Officer's RIGHT arm (-X, viewer's LEFT): tight enraged fist-pump beside head
+      leftArm.pivot.rotation.set(-2.15 + Math.sin(t * 12) * 0.14, 0, -0.32);
+      leftArm.forearm.rotation.set(-0.88, 0, 0.24);
+      // Officer's LEFT arm (+X, viewer's RIGHT): raised clipboard charging forward
+      rightArm.pivot.rotation.set(-1.95 + Math.sin(t * 6) * 0.06, 0.12, 0.28);
+      rightArm.forearm.rotation.set(-0.56, 0.08, -0.08);
       // Dynamic mid-stride running legs — angle trailing leg outward so shoe peeks cleanly beside torso
       const stride = Math.sin(t * 8);
       leftLeg.pivot.rotation.set(-0.62 + stride * 0.16, 0, -0.10);
@@ -1480,7 +1488,7 @@ export function createOfficerRig(curved = true): OfficerRig {
       titleClipboard.visible = false;
       const s = Math.sin(ph);
       body.position.y = Math.abs(s) * 0.12;
-      body.rotation.set(0.34, Math.sin(ph) * 0.08, 0);
+      body.rotation.set(0.38, Math.sin(ph) * 0.08, 0);
       leftLeg.pivot.rotation.x = s * 0.88;
       rightLeg.pivot.rotation.x = -s * 0.88;
       leftLeg.shin.rotation.x = Math.max(0.14, -Math.cos(ph) * 0.60 + 0.36);
