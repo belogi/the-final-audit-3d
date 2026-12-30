@@ -128,19 +128,37 @@ export function cloneCharacterPart(
     if (matName && materialBindings[matName]) {
       obj.material = materialBindings[matName];
     }
-    // Skip hull outlines on tiny eye glints/irises/teeth so facial details stay razor-sharp
+    // Skip hull outlines on tiny eye glints/irises/teeth/decals/glasses/buttons/laces so details stay razor-sharp
     const skipOutline =
       matName === 'mat_white' ||
       matName === 'mat_iris' ||
       matName === 'mat_dark' ||
       matName === 'mat_mouth' ||
+      matName === 'mat_skatt' ||
+      matName === 'mat_clip_sheet' ||
       obj.name.includes('Glint') ||
       obj.name.includes('Pupil') ||
       obj.name.includes('Iris') ||
       obj.name.includes('Sclera') ||
       obj.name.includes('Teeth') ||
       obj.name.includes('Lace') ||
-      obj.name.includes('Lid');
+      obj.name.includes('Lid') ||
+      obj.name.includes('O_BackPatch') ||
+      obj.name.includes('O_ClipSheet') ||
+      obj.name.includes('O_Gl') ||
+      obj.name.includes('O_Button') ||
+      obj.name.includes('R_Button') ||
+      obj.name.includes('R_Lace') ||
+      obj.name.includes('R_ShirtCuff') ||
+      obj.name.includes('R_Collar') ||
+      obj.name.includes('R_ShirtV') ||
+      obj.name.includes('R_TieKnot') ||
+      obj.name.includes('R_TieBlade') ||
+      obj.name.includes('R_Lapel') ||
+      obj.name.includes('O_ShirtCollar') ||
+      obj.name.includes('O_ShirtV') ||
+      obj.name.includes('O_TieKnot') ||
+      obj.name.includes('O_TieBlade');
     if (!skipOutline && addOutlineFn && outlineThickness > 1.0) {
       addOutlineFn(obj, outlineThickness, curved);
     }

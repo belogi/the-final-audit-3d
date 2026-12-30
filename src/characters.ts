@@ -295,6 +295,7 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     mat_iris: irisMat,
     mat_dark: eyeMat,
     mat_mouth: mouthMat,
+    mat_belt: beltMat,
     mat_shoe: shoeUpperMat,
     mat_leather: leatherMat,
     mat_leather_dark: leatherDarkMat,
@@ -303,6 +304,13 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
 
   let currentCfg: CharacterConfig = { ...initialCfg };
   let isSculptedGLB = false;
+  let glbSuitTorso: THREE.Group | null = null;
+  let glbDressTorso: THREE.Group | null = null;
+  let glbTieTail: THREE.Group | null = null;
+  const glbLowerSleeves: THREE.Mesh[] = [];
+  const glbCuffs: THREE.Object3D[] = [];
+  const glbLegMeshes: THREE.Mesh[] = [];
+  const glbTrouserHems: THREE.Object3D[] = [];
 
   // Hoverboard & Magnet Aura attached near root
   const hoverboard = makeHoverboard(curved);
@@ -522,7 +530,7 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
   head.add(facialHairGroup);
 
   // === ARMS (Rounded Capsule upper + forearm + white cuff + hand!) ===
-  function makeArm(side: number): { pivot: THREE.Group; forearm: THREE.Group; sleeve: THREE.Mesh; cuff: THREE.Mesh; handSlot: THREE.Group } {
+  function makeArm(side: number): { pivot: THREE.Group; forearm: THREE.Group; shoulder: THREE.Mesh; upper: THREE.Mesh; sleeve: THREE.Mesh; cuff: THREE.Mesh; handSlot: THREE.Group } {
     const pivot = new THREE.Group();
     pivot.position.set(side * 0.246, 0.49, 0);
     torsoGroup.add(pivot);
@@ -559,7 +567,7 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     addOutline(hand, 1.09, curved);
     handSlot.add(hand);
 
-    return { pivot, forearm, sleeve, cuff, handSlot };
+    return { pivot, forearm, shoulder, upper, sleeve, cuff, handSlot };
   }
 
   const leftArm = makeArm(-1);
@@ -614,13 +622,8 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     hairGroup.clear();
     const hs = cfg.hairStyle;
 
-    const sculptedHair = cloneCharacterPart(`RunnerHair_${hs}`, runnerMatBindings, 1.035, curved, addOutline);
+    const sculptedHair = cloneCharacterPart(`RunnerHair_${hs}`, runnerMatBindings, 1.032, curved, addOutline);
     if (sculptedHair) {
-      if (hs === 'quiff') {
-        sculptedHair.scale.set(1.0, 1.04, 1.06);
-        sculptedHair.position.y += 0.006;
-        sculptedHair.rotation.x = -0.06;
-      }
       hairGroup.add(sculptedHair);
       return;
     }
@@ -820,15 +823,31 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     hairDarkMat.color.set(hc.dark);
 
     const isDress = cfg.outfitType === 'dress';
-    dressSkirt.visible = isDress;
-    suitHem.visible = !isDress;
-    shirtV.visible = !isDress;
-    lapels.visible = !isDress;
-    tieFrontGroup.visible = !isDress;
+    if (glbSuitTorso && glbDressTorso) {
+      glbSuitTorso.visible = !isDress;
+      glbDressTorso.visible = isDress;
+      suitTorso.visible = false;
+      suitHem.visible = false;
+      dressSkirt.visible = false;
+      belt.visible = false;
+      buckle.visible = false;
+      collarRing.visible = false;
+      shirtV.visible = false;
+      lapels.visible = false;
+      tieFrontGroup.visible = false;
+      ventLine.visible = false;
+      neck.visible = false;
+    } else {
+      dressSkirt.visible = isDress;
+      suitHem.visible = !isDress;
+      shirtV.visible = !isDress;
+      lapels.visible = !isDress;
+      tieFrontGroup.visible = !isDress;
+      ventLine.visible = !isDress;
+    }
     tieTail.visible = !isDress;
-    ventLine.visible = !isDress;
-    leftArm.cuff.visible = !isDress;
-    rightArm.cuff.visible = !isDress;
+    leftArm.cuff.visible = !glbCuffs.length && !isDress;
+    rightArm.cuff.visible = !glbCuffs.length && !isDress;
     leftArm.sleeve.material = isDress ? skinMat : outfitMat;
     rightArm.sleeve.material = isDress ? skinMat : outfitMat;
     leftLeg.upperMesh.material = isDress ? skinMat : outfitMat;
@@ -837,6 +856,11 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     rightLeg.shinMesh.material = isDress ? skinMat : outfitMat;
     leftLeg.kneeMesh.material = isDress ? skinMat : outfitMat;
     rightLeg.kneeMesh.material = isDress ? skinMat : outfitMat;
+
+    for (const m of glbLowerSleeves) m.material = isDress ? skinMat : outfitMat;
+    for (const c of glbCuffs) c.visible = !isDress;
+    for (const m of glbLegMeshes) m.material = isDress ? skinMat : outfitMat;
+    for (const h of glbTrouserHems) h.visible = !isDress;
 
     // Subtle shoulder / hip proportion shift by gender
     if (cfg.gender === 'female') {
@@ -855,56 +879,133 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
   }
 
   function upgradeFromGLB(): void {
-    const sculptedHead = cloneCharacterPart('RunnerHead', runnerMatBindings, 1.038, curved, addOutline);
+    const sculptedHead = cloneCharacterPart('RunnerHead', runnerMatBindings, 1.032, curved, addOutline);
     if (sculptedHead) {
-      // Soften staring toy-like eyes & move slightly closer together; soften mouth slightly
-      sculptedHead.traverse((child) => {
-        if (/^R_(Sclera|Iris|Pupil|Glint|Lid|Lash)/.test(child.name)) {
-          child.scale.multiplyScalar(0.8);
-          child.position.x *= 0.86;
-        } else if (child.name === 'R_MouthCav' || child.name === 'R_Teeth') {
-          child.scale.multiplyScalar(0.82);
-        }
-      });
       faceBaseGroup.clear();
       faceBaseGroup.add(sculptedHead);
       activeLashesGroup = sculptedHead.getObjectByName('RunnerLashes') ?? null;
       isSculptedGLB = true;
     }
 
-    const sculptedHandL = cloneCharacterPart('RunnerHandL', runnerMatBindings, 1.06, curved, addOutline);
+    // Full-body Suit & Dress torsos (keep jetpack, tieTail, head, arms attached to torsoGroup!)
+    const sSuit = cloneCharacterPart('RunnerTorsoSuit', runnerMatBindings, 1.03, curved, addOutline);
+    const sDress = cloneCharacterPart('RunnerTorsoDress', runnerMatBindings, 1.03, curved, addOutline);
+    if (sSuit && sDress) {
+      sSuit.traverse((o) => {
+        if (o.name.startsWith('R_Collar')) {
+          o.position.z += 0.004;
+          o.scale.set(0.95, 0.72, 0.95);
+        } else if (o.name.startsWith('R_ShirtV')) {
+          o.position.z += 0.018;
+          o.position.y += 0.006;
+        } else if (o.name.startsWith('R_TieKnot') || o.name.startsWith('R_TieBlade')) {
+          o.position.z += 0.018;
+        } else if (o.name.startsWith('R_Lapel')) {
+          o.position.z += 0.012;
+        }
+      });
+      sDress.traverse((o) => {
+        if (o.name.startsWith('R_DressSkirt')) {
+          o.scale.set(1.14, 1.0, 1.36);
+        } else if (o.name.startsWith('R_DressBodice')) {
+          o.scale.set(1.04, 1.0, 1.06);
+        }
+      });
+      glbSuitTorso = sSuit;
+      glbDressTorso = sDress;
+      torsoGroup.add(sSuit);
+      torsoGroup.add(sDress);
+    }
+
+    // Flowing sculpted curved tie ribbon
+    const sTie = cloneCharacterPart('RunnerTieTail', runnerMatBindings, 1.045, curved, addOutline);
+    if (sTie) {
+      glbTieTail = sTie;
+      tieTail.visible = true;
+      // Hide primitive 3-box chain meshes without removing tieTail pivot itself
+      tieTail.material = new THREE.MeshToonMaterial({ visible: false });
+      for (const ch of [...tieTail.children]) tieTail.remove(ch);
+      tieTail.add(sTie);
+    }
+
+    // Upper & lower sculpted tailored sleeves
+    glbLowerSleeves.length = 0;
+    glbCuffs.length = 0;
+    for (const arm of [leftArm, rightArm]) {
+      const sUp = cloneCharacterPart('RunnerArmUpper', runnerMatBindings, 1.038, curved, addOutline);
+      if (sUp) {
+        arm.shoulder.visible = false;
+        arm.upper.visible = false;
+        arm.pivot.position.y = 0.455;
+        sUp.scale.set(0.88, 0.98, 0.88);
+        arm.pivot.add(sUp);
+      }
+      const sLo = cloneCharacterPart('RunnerArmForearm', runnerMatBindings, 1.038, curved, addOutline);
+      if (sLo) {
+        arm.sleeve.visible = false;
+        arm.cuff.visible = false;
+        sLo.traverse((o) => {
+          if (o instanceof THREE.Mesh && o.name.startsWith('R_SleeveLower')) glbLowerSleeves.push(o);
+          else if (o.name.startsWith('R_JacketCuff') || o.name.startsWith('R_ShirtCuff')) glbCuffs.push(o);
+        });
+        arm.forearm.add(sLo);
+      }
+    }
+
+    // 5-finger sculpted hands
+    const sculptedHandL = cloneCharacterPart('RunnerHandL', runnerMatBindings, 1.04, curved, addOutline);
     if (sculptedHandL) {
+      leftArm.handSlot.position.y = -0.255;
       leftArm.handSlot.clear();
       leftArm.handSlot.add(sculptedHandL);
     }
-
-    const sculptedHandR = cloneCharacterPart('RunnerHandR', runnerMatBindings, 1.06, curved, addOutline);
+    const sculptedHandR = cloneCharacterPart('RunnerHandR', runnerMatBindings, 1.04, curved, addOutline);
     if (sculptedHandR) {
+      rightArm.handSlot.position.y = -0.255;
       rightArm.handSlot.clear();
       rightArm.handSlot.add(sculptedHandR);
     }
 
-    const sculptedShoeL = cloneCharacterPart('RunnerSneaker', runnerMatBindings, 1.05, curved, addOutline);
+    // Sculpted tapered trousers (swapped to skin in Dress mode!)
+    glbLegMeshes.length = 0;
+    glbTrouserHems.length = 0;
+    for (const leg of [leftLeg, rightLeg]) {
+      const sTh = cloneCharacterPart('RunnerThigh', runnerMatBindings, 1.035, curved, addOutline);
+      if (sTh) {
+        leg.upperMesh.visible = false;
+        sTh.traverse((o) => {
+          if (o instanceof THREE.Mesh && o.name.startsWith('R_LegMesh')) glbLegMeshes.push(o);
+        });
+        leg.pivot.add(sTh);
+      }
+      const sSh = cloneCharacterPart('RunnerShin', runnerMatBindings, 1.035, curved, addOutline);
+      if (sSh) {
+        leg.shinMesh.visible = false;
+        leg.kneeMesh.visible = false;
+        sSh.traverse((o) => {
+          if (o instanceof THREE.Mesh && o.name.startsWith('R_LegMesh')) glbLegMeshes.push(o);
+          else if (o.name.startsWith('R_TrouserHem')) glbTrouserHems.push(o);
+        });
+        leg.shin.add(sSh);
+      }
+    }
+
+    // Sculpted sneakers (1:1 clean scale!)
+    const sculptedShoeL = cloneCharacterPart('RunnerSneaker', runnerMatBindings, 1.035, curved, addOutline);
     if (sculptedShoeL) {
       leftLeg.shoeSlot.clear();
-      leftLeg.shoeSlot.scale.set(0.82, 0.78, 0.90);
+      leftLeg.shoeSlot.scale.set(0.95, 0.95, 0.95);
       leftLeg.shoeSlot.add(sculptedShoeL);
-      const stripeL = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.022, 0.28), outfitDarkMat);
-      stripeL.position.set(0, -0.022, 0.045);
-      leftLeg.shoeSlot.add(stripeL);
     }
-
-    const sculptedShoeR = cloneCharacterPart('RunnerSneaker', runnerMatBindings, 1.05, curved, addOutline);
+    const sculptedShoeR = cloneCharacterPart('RunnerSneaker', runnerMatBindings, 1.035, curved, addOutline);
     if (sculptedShoeR) {
       rightLeg.shoeSlot.clear();
-      rightLeg.shoeSlot.scale.set(0.82, 0.78, 0.90);
+      rightLeg.shoeSlot.scale.set(0.95, 0.95, 0.95);
       rightLeg.shoeSlot.add(sculptedShoeR);
-      const stripeR = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.022, 0.28), outfitDarkMat);
-      stripeR.position.set(0, -0.022, 0.045);
-      rightLeg.shoeSlot.add(stripeR);
     }
 
-    const sculptedCase = cloneCharacterPart('RunnerBriefcase', runnerMatBindings, 1.045, curved, addOutline);
+    // Sculpted leather briefcase
+    const sculptedCase = cloneCharacterPart('RunnerBriefcase', runnerMatBindings, 1.038, curved, addOutline);
     if (sculptedCase) {
       briefcase.clear();
       briefcase.add(sculptedCase);
@@ -930,13 +1031,13 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
     if (mode === 'heroLunge') {
       // Dynamic concept-art Title Screen lunge: deep bent knees, forward lean, hand adjusting tie knot, briefcase swung out!
       const bob = Math.sin(t * 2.4) * 0.02;
-      body.position.y = -0.11 + bob;
+      body.position.y = -0.05 + bob;
       body.rotation.set(0.20, 0.16, -0.04);
       head.rotation.set(-0.08, -0.12 + Math.sin(t * 1.4) * 0.04, 0.03);
 
-      // Character's LEFT arm (+X, viewer's RIGHT): bent across chest right onto crimson tie knot
-      rightArm.pivot.rotation.set(-0.92, 0.0, -0.14);
-      rightArm.forearm.rotation.set(-1.55, 0.0, -0.95);
+      // Character's LEFT arm (+X, viewer's RIGHT): bent cleanly toward crimson tie knot without blocking tie blade
+      rightArm.pivot.rotation.set(-0.78, 0.0, 0.14);
+      rightArm.forearm.rotation.set(-1.38, 0.0, -0.82);
 
       // Character's RIGHT arm (-X, viewer's LEFT): swung back-out holding leather briefcase dynamically
       leftArm.pivot.rotation.set(0.26, 0.0, -0.52);
@@ -1001,28 +1102,38 @@ export function createRunnerRig(initialCfg: CharacterConfig, curved = true): Run
       rightArm.pivot.rotation.z = 0.28;
       rightArm.forearm.rotation.x = -1.22;
 
-      // Stream 3-segment red tie ribbon boldly out & back over right shoulder (-X, screen-right!)
+      // Stream red tie ribbon cleanly over right shoulder (-X, screen-right!)
       tieTail.visible = currentCfg.outfitType !== 'dress';
-      tieTail.scale.set(1.15, 1.0, 1.32);
-      tieTail.position.set(-0.14, 0.54, -0.10);
-      tieTail.rotation.set(
-        0.18 + Math.sin(ph * 1.5) * 0.08,
-        0.68 + Math.sin(ph * 1.2) * 0.10,
-        -0.18 + Math.cos(ph) * 0.06
-      );
-      if (tieSeg2Ref) {
-        tieSeg2Ref.rotation.set(
-          Math.sin(ph * 1.5 - 0.9) * 0.11,
-          Math.sin(ph * 1.2 - 0.8) * 0.12,
-          Math.cos(ph - 0.7) * 0.06
+      if (glbTieTail) {
+        tieTail.scale.set(1.0, 1.0, 1.05);
+        tieTail.position.set(-0.07, 0.54, -0.09);
+        tieTail.rotation.set(
+          0.10 + Math.sin(ph * 1.5) * 0.08,
+          0.18 + Math.sin(ph * 1.2) * 0.12,
+          0.02 + Math.cos(ph) * 0.06
         );
-      }
-      if (tieSeg3Ref) {
-        tieSeg3Ref.rotation.set(
-          Math.sin(ph * 1.5 - 1.8) * 0.12,
-          Math.sin(ph * 1.2 - 1.6) * 0.12,
-          Math.cos(ph - 1.4) * 0.08
+      } else {
+        tieTail.scale.set(1.15, 1.0, 1.32);
+        tieTail.position.set(-0.14, 0.54, -0.10);
+        tieTail.rotation.set(
+          0.18 + Math.sin(ph * 1.5) * 0.08,
+          0.68 + Math.sin(ph * 1.2) * 0.10,
+          -0.18 + Math.cos(ph) * 0.06
         );
+        if (tieSeg2Ref) {
+          tieSeg2Ref.rotation.set(
+            Math.sin(ph * 1.5 - 0.9) * 0.11,
+            Math.sin(ph * 1.2 - 0.8) * 0.12,
+            Math.cos(ph - 0.7) * 0.06
+          );
+        }
+        if (tieSeg3Ref) {
+          tieSeg3Ref.rotation.set(
+            Math.sin(ph * 1.5 - 1.8) * 0.12,
+            Math.sin(ph * 1.2 - 1.6) * 0.12,
+            Math.cos(ph - 1.4) * 0.08
+          );
+        }
       }
     } else if (mode === 'jump') {
       body.position.y = 0;
@@ -1138,16 +1249,21 @@ export function createOfficerRig(curved = true): OfficerRig {
   belly.castShadow = true;
   body.add(belly);
 
-  // CRISP PADDED "SKATTEVERKET" TEXT BACK PLATE (DoubleSide with intact UVs!)
+  // CRISP TRANSPARENT "SKATTEVERKET" TEXT BACK DECAL (conforms cleanly to curved OfficerTorso O_BackPatch!)
   const skattTex = createSkatteverketBackTexture();
   const skattMat = makeToon({
     map: skattTex,
     color: 0xffffff,
     curved,
-    emissive: 0x111827,
-    emissiveIntensity: 0.12,
+    transparent: true,
+    alphaTest: 0.05,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    depthWrite: false,
+    emissive: 0xffffff,
+    emissiveIntensity: 0.16,
   });
-  const backBadge = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.21), skattMat);
+  const backBadge = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.14), skattMat);
   backBadge.position.set(0, 1.08, -0.285);
   backBadge.rotation.y = Math.PI; // Facing -Z (straight back to gameplay camera!)
   backBadge.scale.set(1.1, 1.1, 1);
@@ -1263,7 +1379,7 @@ export function createOfficerRig(curved = true): OfficerRig {
   }
 
   // === ARMS (Attached shoulder + bent elbow forearm group + hand!) ===
-  function makeOfficerArm(side: number): { pivot: THREE.Group; forearm: THREE.Group } {
+  function makeOfficerArm(side: number): { pivot: THREE.Group; forearm: THREE.Group; primUpper: THREE.Object3D[]; primLower: THREE.Object3D[] } {
     const pivot = new THREE.Group();
     pivot.position.set(side * 0.255, 1.24, 0);
     body.add(pivot);
@@ -1296,7 +1412,7 @@ export function createOfficerRig(curved = true): OfficerRig {
     addOutline(hand, 1.08, curved);
     forearm.add(hand);
 
-    return { pivot, forearm };
+    return { pivot, forearm, primUpper: [shoulder, upper], primLower: [elbow, lower, hand] };
   }
 
   const leftArm = makeOfficerArm(-1);
@@ -1312,12 +1428,12 @@ export function createOfficerRig(curved = true): OfficerRig {
   const papers = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.26, 0.40), whiteMat);
   papers.position.set(-0.01, 0.04, -0.04);
   folder.add(papers);
-  folder.scale.setScalar(1.28);
-  folder.position.set(0.14, -0.10, -0.05);
+  folder.scale.setScalar(1.22);
+  folder.position.set(0.17, -0.11, -0.06);
   folder.rotation.set(0.45, 0.20, -0.22);
   rightArm.forearm.add(folder);
 
-  // Dark Clipboard with crisp red AUDIT stamp (smaller 0.8x & angled naturally!)
+  // Dark Clipboard with crisp red AUDIT stamp (smaller & angled naturally!)
   const clipboard = new THREE.Group();
   const board = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.38, 0.03), boardMat);
   addOutline(board, 1.06, curved);
@@ -1343,17 +1459,17 @@ export function createOfficerRig(curved = true): OfficerRig {
   const titleClipboard = clipboard.clone();
   titleClipboard.position.set(-0.04, -0.24, 0.08);
   titleClipboard.rotation.set(1.88, 0.12, -0.24);
-  titleClipboard.scale.setScalar(1.16);
+  titleClipboard.scale.setScalar(1.14);
   titleClipboard.visible = false;
   rightArm.forearm.add(titleClipboard);
 
   // Gameplay clipboard on leftArm forearm (-X -> screen-RIGHT in chase view!)
-  clipboard.position.set(-0.14, -0.18, 0.10);
+  clipboard.position.set(-0.15, -0.18, 0.11);
   clipboard.rotation.set(0.32, -0.30, -0.14);
   leftArm.forearm.add(clipboard);
 
   // === LEGS (Full dark gray trousers + knee sphere + shoes!) ===
-  function makeOfficerLeg(side: number): { pivot: THREE.Group; shin: THREE.Group } {
+  function makeOfficerLeg(side: number): { pivot: THREE.Group; shin: THREE.Group; primUpper: THREE.Object3D[]; primLower: THREE.Object3D[] } {
     const pivot = new THREE.Group();
     pivot.position.set(side * 0.135, 0.72, 0);
     body.add(pivot);
@@ -1381,16 +1497,14 @@ export function createOfficerRig(curved = true): OfficerRig {
     shoe.position.set(0, -0.31, 0.01);
     shin.add(shoe);
 
-    return { pivot, shin };
+    return { pivot, shin, primUpper: [upper], primLower: [knee, lower, shoe] };
   }
 
   const leftLeg = makeOfficerLeg(-1);
   const rightLeg = makeOfficerLeg(1);
-  let shoutMouth: THREE.Mesh | null = null;
 
   function animate(t: number, mode: 'chase' | 'shake' | 'caught'): void {
     const ph = t * 12.2 + 0.9;
-    if (shoutMouth) shoutMouth.visible = mode === 'shake';
     if (mode === 'shake') {
       // Concept-art Title pose: charging mid-stride toward viewer, bent fist raised, clipboard held up!
       folder.visible = false;
@@ -1447,47 +1561,107 @@ export function createOfficerRig(curved = true): OfficerRig {
   const officerSkinShadeMat = makeToon({ color: 0xd49b75, curved });
   const officerMouthMat = new THREE.MeshBasicMaterial({ color: 0x6b1d1b });
   const officerMatBindings: Record<string, THREE.Material> = {
+    mat_vest: vestMat,
+    mat_off_shirt: shirtMat,
+    mat_off_slacks: slacksMat,
     mat_off_skin: skinMat,
     mat_off_skin_sh: officerSkinShadeMat,
     mat_off_hair: hairMat,
+    mat_off_tie: blackMat,
     mat_white: whiteMat,
     mat_dark: blackMat,
     mat_mouth: officerMouthMat,
+    mat_manila: manilaMat,
+    mat_board: boardMat,
+    mat_steel: steelMat,
+    mat_red: redMat,
+    mat_skatt: skattMat,
+    mat_clip_sheet: sheetMat,
   };
 
   function upgradeFromGLB(): void {
-    const sculptedHead = cloneCharacterPart('OfficerHead', officerMatBindings, 1.04, curved, addOutline);
+    const sculptedHead = cloneCharacterPart('OfficerHead', officerMatBindings, 1.032, curved, addOutline);
     if (sculptedHead) {
-      // Clear rear horseshoe & nape hair ring; shrink protruding glasses (0.76x) & ears (0.8x)
-      sculptedHead.traverse((child) => {
-        if (child.name.includes('O_HorseshoeHair')) {
-          child.scale.set(0.92, 0.80, 0.80);
-          child.position.z += 0.025;
-        } else if (child.name.includes('O_NapeHair')) {
-          child.scale.set(0.92, 0.85, 0.75);
-          child.position.z += 0.02;
-        } else if (child.name.startsWith('O_Gl')) {
-          child.scale.multiplyScalar(0.76);
-          child.position.x *= 0.88;
-          child.position.z *= 0.90;
-        } else if (child.name.startsWith('O_Ear')) {
-          child.scale.multiplyScalar(0.80);
-          child.position.x *= 0.93;
-        }
-      });
       head.clear();
-      head.scale.setScalar(1.02);
+      head.scale.setScalar(1.0);
       head.add(sculptedHead);
+    }
 
-      // Angry open-mouthed shout overlay shown only in Title 'shake' mode
-      shoutMouth = new THREE.Mesh(
-        new THREE.SphereGeometry(0.05, 10, 8),
-        new THREE.MeshBasicMaterial({ color: 0x5a1414 })
-      );
-      shoutMouth.scale.set(1.1, 0.9, 0.35);
-      shoutMouth.position.set(0, -0.09, 0.2);
-      shoutMouth.visible = false;
-      head.add(shoutMouth);
+    const sculptedTorso = cloneCharacterPart('OfficerTorso', officerMatBindings, 1.03, curved, addOutline);
+    if (sculptedTorso) {
+      // Hide primitive torso, belly, flat backBadge, collar, tie, lanyard & neck
+      torso.visible = false;
+      belly.visible = false;
+      backBadge.visible = false;
+      shirtCollar.visible = false;
+      frontShirtV.visible = false;
+      tie.visible = false;
+      cordL.visible = false;
+      cordR.visible = false;
+      lanyard.visible = false;
+      idStrip.visible = false;
+      neck.visible = false;
+      sculptedTorso.position.set(0, 0.72, 0);
+      body.add(sculptedTorso);
+    }
+
+    // Rolled shirt-sleeve upper arms, thick rolled cuffs + bare forearms, clenched fist & gripping hand!
+    const armConfigs: [typeof leftArm, string][] = [
+      [leftArm, 'OfficerHandFist'],
+      [rightArm, 'OfficerHandGrip'],
+    ];
+    for (const [arm, handName] of armConfigs) {
+      const sUp = cloneCharacterPart('OfficerArmUpper', officerMatBindings, 1.035, curved, addOutline);
+      if (sUp) {
+        for (const m of arm.primUpper) m.visible = false;
+        arm.pivot.add(sUp);
+      }
+      const sLo = cloneCharacterPart('OfficerArmForearm', officerMatBindings, 1.035, curved, addOutline);
+      if (sLo) {
+        for (const m of arm.primLower) m.visible = false;
+        arm.forearm.add(sLo);
+      }
+      const sHand = cloneCharacterPart(handName, officerMatBindings, 1.04, curved, addOutline);
+      if (sHand) {
+        sHand.position.set(0, -0.23, 0);
+        arm.forearm.add(sHand);
+      }
+    }
+
+    // Fuller slacks + rounded dress shoes!
+    for (const leg of [leftLeg, rightLeg]) {
+      const sTh = cloneCharacterPart('OfficerThigh', officerMatBindings, 1.032, curved, addOutline);
+      if (sTh) {
+        for (const m of leg.primUpper) m.visible = false;
+        leg.pivot.add(sTh);
+      }
+      const sSh = cloneCharacterPart('OfficerShin', officerMatBindings, 1.032, curved, addOutline);
+      if (sSh) {
+        for (const m of leg.primLower) m.visible = false;
+        leg.shin.add(sSh);
+      }
+      const sShoe = cloneCharacterPart('OfficerShoe', officerMatBindings, 1.032, curved, addOutline);
+      if (sShoe) {
+        sShoe.position.set(0, -0.31, 0.01);
+        leg.shin.add(sShoe);
+      }
+    }
+
+    // Sculpted clipboard & manila folder
+    const sClip = cloneCharacterPart('OfficerClipboard', officerMatBindings, 1.035, curved, addOutline);
+    if (sClip) {
+      clipboard.clear();
+      clipboard.add(sClip);
+    }
+    const sTitleClip = cloneCharacterPart('OfficerClipboard', officerMatBindings, 1.035, curved, addOutline);
+    if (sTitleClip) {
+      titleClipboard.clear();
+      titleClipboard.add(sTitleClip);
+    }
+    const sFolder = cloneCharacterPart('OfficerFolder', officerMatBindings, 1.035, curved, addOutline);
+    if (sFolder) {
+      folder.clear();
+      folder.add(sFolder);
     }
   }
 

@@ -61,6 +61,10 @@ export interface ToonOpts {
   side?: THREE.Side;
   transparent?: boolean;
   opacity?: number;
+  alphaTest?: number;
+  depthWrite?: boolean;
+  polygonOffset?: boolean;
+  polygonOffsetFactor?: number;
   curved?: boolean;
 }
 
@@ -74,6 +78,10 @@ export function makeToon(opts: ToonOpts): THREE.MeshToonMaterial {
     side: opts.side ?? THREE.FrontSide,
     transparent: opts.transparent ?? false,
     opacity: opts.opacity ?? 1,
+    alphaTest: opts.alphaTest ?? 0,
+    depthWrite: opts.depthWrite ?? true,
+    polygonOffset: opts.polygonOffset ?? false,
+    polygonOffsetFactor: opts.polygonOffsetFactor ?? 0,
   });
   if (opts.curved !== false) {
     applyWorldCurve(mat, opts.map ? 'toon_map' : 'toon_solid');
@@ -679,27 +687,22 @@ export function createTaxDocumentTexture(): THREE.CanvasTexture {
 }
 
 export function createSkatteverketBackTexture(): THREE.CanvasTexture {
-  // Wide aspect with generous horizontal padding so ALL 12 letters are razor sharp!
-  const [c, ctx] = makeCanvas(512, 256);
-  ctx.fillStyle = '#1b3557';
-  ctx.fillRect(0, 0, 512, 256);
-  // Subtle vest seam trim
-  ctx.strokeStyle = '#0f223b';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(4, 4, 504, 248);
+  // Transparent decal printed directly onto the curved vest-back mesh — NO rectangular patch border!
+  const [c, ctx] = makeCanvas(512, 160);
+  ctx.clearRect(0, 0, 512, 160);
 
-  // Subtle horizontal reflection band
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  ctx.fillRect(28, 76, 456, 86);
-
-  // Crisp padded text — ALL 12 letters large & razor-sharp!
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 58px "Arial Black", system-ui, sans-serif';
+  ctx.font = '900 56px "Arial Black", system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('SKATTEVERKET', 256, 128);
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(10, 22, 42, 0.90)';
+  ctx.lineWidth = 10;
+  ctx.strokeText('SKATTEVERKET', 256, 82, 390);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('SKATTEVERKET', 256, 82, 390);
 
   const tex = new THREE.CanvasTexture(c);
+  tex.flipY = false;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -728,6 +731,7 @@ export function createClipboardTexture(): THREE.CanvasTexture {
   ctx.fillText('AUDIT', 0, 1);
   ctx.restore();
   const tex = new THREE.CanvasTexture(c);
+  tex.flipY = false;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
