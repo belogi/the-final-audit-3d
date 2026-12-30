@@ -5,7 +5,7 @@ import {
   createSkatteverketBackTexture,
   makeToon,
 } from './toon';
-import { cloneCharacterPart } from './assets';
+import { cloneCharacterPart, getAnimatedRunner, getAnimatedOfficer } from './assets';
 
 export interface RunnerRig {
   root: THREE.Group;
@@ -237,6 +237,12 @@ export function createRunnerRig(curved = true): RunnerRig {
   };
 
   let glbTieTail: THREE.Group | null = null;
+  let animMixer: THREE.AnimationMixer | null = null;
+  let animRoot: THREE.Group | null = null;
+  let animActions: Record<string, THREE.AnimationAction> = {};
+  let activeAction: THREE.AnimationAction | null = null;
+  let activeClipName = '';
+  let lastAnimTime: number | null = null;
 
   // Hoverboard & Magnet Aura attached near root
   const hoverboard = makeHoverboard(curved);
@@ -558,7 +564,94 @@ export function createRunnerRig(curved = true): RunnerRig {
     hairGroup.add(sideLock);
   }
 
+  function prepSkinnedMaterials(target: THREE.Group): void {
+    target.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      obj.castShadow = true;
+      obj.receiveShadow = false;
+      obj.frustumCulled = false;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (m instanceof THREE.MeshStandardMaterial || m instanceof THREE.MeshPhysicalMaterial) {
+          if (m.map) {
+            m.map.colorSpace = THREE.SRGBColorSpace;
+            m.map.anisotropy = 4;
+          }
+          if (m.normalMap) {
+            m.normalMap.anisotropy = 4;
+          }
+          m.metalness = 0.0;
+          m.roughness = 0.80;
+          // Gentle unshadowed fill from baked albedo+AO so sculpted characters stay bright & vibrant without IBL
+          if (m.map) {
+            m.emissive.setHex(0xffffff);
+            m.emissiveMap = m.map;
+            m.emissiveIntensity = 0.24;
+          }
+          m.needsUpdate = true;
+        }
+      }
+    });
+  }
+
+  function playRunnerClip(clipName: string, loop: boolean, speedScale = 1): void {
+    const next = animActions[clipName] ?? animActions['idle'];
+    if (!next) return;
+    if (activeClipName !== clipName) {
+      if (activeAction) {
+        activeAction.fadeOut(0.14);
+      }
+      next.reset();
+      next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
+      next.clampWhenFinished = !loop;
+      next.fadeIn(activeAction ? 0.14 : 0.0);
+      next.play();
+      activeAction = next;
+      activeClipName = clipName;
+    }
+    next.setEffectiveTimeScale(speedScale);
+  }
+
   function upgradeFromGLB(): void {
+    // Primary path: full Mixamo-rigged & baked animated runner_anim.glb!
+    const animAsset = getAnimatedRunner();
+    if (animAsset && !animRoot) {
+      animRoot = animAsset.scene;
+      prepSkinnedMaterials(animRoot);
+      body.visible = false;
+      root.add(animRoot);
+
+      animMixer = new THREE.AnimationMixer(animRoot);
+      animActions = {};
+      for (const clip of animAsset.animations) {
+        animActions[clip.name] = animMixer.clipAction(clip);
+      }
+
+      // Attach sculpted briefcase onto Runner's right hand bone (Three.js GLTFLoader strips ':' from Mixamo names!)
+      animRoot.updateMatrixWorld(true);
+      const rHand =
+        animRoot.getObjectByName('mixamorigRightHand') ??
+        animRoot.getObjectByName('mixamorig:RightHand');
+      if (rHand) {
+        const ws = new THREE.Vector3();
+        rHand.getWorldScale(ws);
+        const invS = 1 / Math.max(ws.x, 0.0001);
+        // Use clean crisp leather briefcase oriented right-side-up in palm
+        const handCase = makeBriefcase(false);
+        handCase.name = 'AttachedBriefcase';
+        handCase.scale.setScalar(invS * 0.92);
+        // Flip local +Y (handle) to -Y so handle sits inside palm and briefcase hangs straight down!
+        handCase.position.set(0.0, 24.0, 1.5);
+        handCase.rotation.set(Math.PI, Math.PI * 0.5, 0.0);
+        rHand.add(handCase);
+      }
+
+      playRunnerClip('idle', true, 1.0);
+      animMixer.update(0);
+      lastAnimTime = null;
+      return;
+    }
+
     const sculptedHead = cloneCharacterPart('RunnerHead', runnerMatBindings, 1.032, curved, addOutline);
     if (sculptedHead) {
       faceBaseGroup.clear();
@@ -672,6 +765,48 @@ export function createRunnerRig(curved = true): RunnerRig {
     mode: 'run' | 'jump' | 'slide' | 'idle' | 'hero' | 'heroLunge' | 'stand',
     speedFactor = 1
   ): void {
+    // Active animated GLB mixer path (runner_anim.glb)
+    if (animMixer && animRoot) {
+      const dt = lastAnimTime === null ? 1 / 60 : Math.max(0, Math.min(0.1, t - lastAnimTime));
+      lastAnimTime = t;
+
+      let clip = 'run';
+      let loop = true;
+      let ts = Math.max(0.85, speedFactor * 1.08);
+      if (mode === 'stand' || mode === 'idle' || mode === 'hero' || mode === 'heroLunge') {
+        clip = 'idle';
+        ts = 1.0;
+      } else if (mode === 'jump') {
+        clip = 'jump';
+        loop = false;
+        ts = 1.25;
+      } else if (mode === 'slide') {
+        clip = 'slide';
+        loop = false;
+        ts = 1.15;
+      }
+      playRunnerClip(clip, loop, ts);
+      animMixer.update(dt);
+
+      const attachedCase = animRoot.getObjectByName('AttachedBriefcase');
+      if (attachedCase) attachedCase.visible = mode !== 'stand';
+
+      // Slight grounded offset adjustment for slide
+      animRoot.position.y = mode === 'slide' ? -0.06 : 0;
+
+      if (magnetAura.visible) {
+        magnetAura.rotation.y = t * 2.8;
+        magnetAura.children.forEach((child, idx) => {
+          if (child.name === 'spark') {
+            child.position.y = Math.sin(t * 6 + idx * 1.1) * 0.28;
+            child.rotation.x = t * 4;
+            child.rotation.z = t * 3;
+          }
+        });
+      }
+      return;
+    }
+
     const ph = t * 11.5 * speedFactor;
 
     // Reset baseline
@@ -1143,7 +1278,64 @@ export function createOfficerRig(curved = true): OfficerRig {
   const leftLeg = makeOfficerLeg(-1);
   const rightLeg = makeOfficerLeg(1);
 
+  let officerAnimMixer: THREE.AnimationMixer | null = null;
+  let officerAnimRoot: THREE.Group | null = null;
+  let officerAnimActions: Record<string, THREE.AnimationAction> = {};
+  let officerActiveAction: THREE.AnimationAction | null = null;
+  let officerActiveClip = '';
+  let officerLastAnimTime: number | null = null;
+  let officerTitleClip: THREE.Object3D | null = null;
+  let officerGameClip: THREE.Object3D | null = null;
+  let officerGameFolder: THREE.Object3D | null = null;
+
+  function playOfficerClip(clipName: string, loop: boolean, speedScale = 1): void {
+    const next = officerAnimActions[clipName] ?? officerAnimActions['chase'];
+    if (!next) return;
+    if (officerActiveClip !== clipName) {
+      if (officerActiveAction) {
+        officerActiveAction.fadeOut(0.14);
+      }
+      next.reset();
+      next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
+      next.clampWhenFinished = !loop;
+      next.fadeIn(officerActiveAction ? 0.14 : 0.0);
+      next.play();
+      officerActiveAction = next;
+      officerActiveClip = clipName;
+    }
+    next.setEffectiveTimeScale(speedScale);
+  }
+
   function animate(t: number, mode: 'chase' | 'jump' | 'shake' | 'caught' | 'stand'): void {
+    if (officerAnimMixer && officerAnimRoot) {
+      const dt = officerLastAnimTime === null ? 1 / 60 : Math.max(0, Math.min(0.1, t - officerLastAnimTime));
+      officerLastAnimTime = t;
+
+      let clip = 'chase';
+      let loop = true;
+      let ts = 1.05;
+      const showTitle = mode === 'shake';
+      const showGameProps = mode === 'chase' || mode === 'jump' || mode === 'caught';
+      if (mode === 'shake' || mode === 'caught') {
+        clip = 'shake';
+        ts = mode === 'caught' ? 0.8 : 1.0;
+      } else if (mode === 'jump') {
+        clip = 'jump';
+        loop = false;
+        ts = 1.25;
+      } else if (mode === 'stand') {
+        clip = 'shake';
+        ts = 0.0;
+      }
+      playOfficerClip(clip, loop, ts);
+      officerAnimMixer.update(dt);
+
+      if (officerTitleClip) officerTitleClip.visible = showTitle;
+      if (officerGameClip) officerGameClip.visible = showGameProps;
+      if (officerGameFolder) officerGameFolder.visible = showGameProps;
+      return;
+    }
+
     const ph = t * 12.2 + 0.9;
     if (mode === 'stand') {
       folder.visible = false;
@@ -1248,6 +1440,97 @@ export function createOfficerRig(curved = true): OfficerRig {
   };
 
   function upgradeFromGLB(): void {
+    // Primary path: full Mixamo-rigged & baked animated officer_anim.glb!
+    const animAsset = getAnimatedOfficer();
+    if (animAsset && !officerAnimRoot) {
+      officerAnimRoot = animAsset.scene;
+      officerAnimRoot.traverse((obj) => {
+        if (!(obj instanceof THREE.Mesh)) return;
+        obj.castShadow = true;
+        obj.receiveShadow = false;
+        obj.frustumCulled = false;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (m instanceof THREE.MeshStandardMaterial || m instanceof THREE.MeshPhysicalMaterial) {
+            if (m.map) {
+              m.map.colorSpace = THREE.SRGBColorSpace;
+              m.map.anisotropy = 4;
+            }
+            if (m.normalMap) {
+              m.normalMap.anisotropy = 4;
+            }
+            m.metalness = 0.0;
+            m.roughness = 0.80;
+            if (m.map) {
+              m.emissive.setHex(0xffffff);
+              m.emissiveMap = m.map;
+              m.emissiveIntensity = 0.24;
+            }
+            m.needsUpdate = true;
+          }
+        }
+      });
+
+      body.visible = false;
+      root.add(officerAnimRoot);
+
+      officerAnimMixer = new THREE.AnimationMixer(officerAnimRoot);
+      officerAnimActions = {};
+      for (const clip of animAsset.animations) {
+        officerAnimActions[clip.name] = officerAnimMixer.clipAction(clip);
+      }
+
+      // Attach clipboard & manila folder to Mixamo hand bones (Three.js GLTFLoader strips ':' from Mixamo names!)
+      officerAnimRoot.updateMatrixWorld(true);
+      const lHand =
+        officerAnimRoot.getObjectByName('mixamorigLeftHand') ??
+        officerAnimRoot.getObjectByName('mixamorig:LeftHand');
+      const rHand =
+        officerAnimRoot.getObjectByName('mixamorigRightHand') ??
+        officerAnimRoot.getObjectByName('mixamorig:RightHand');
+
+      if (lHand) {
+        const lws = new THREE.Vector3();
+        lHand.getWorldScale(lws);
+        const lInvS = 1 / Math.max(lws.x, 0.0001);
+
+        const tc = clipboard.clone(true);
+        tc.visible = false;
+        tc.scale.setScalar(lInvS * 1.15);
+        tc.position.set(0.0, 14.0, 6.0);
+        // Local +Y of LeftHand points straight out toward camera in shake pose -> tilt +Z face toward camera!
+        tc.rotation.set(-Math.PI * 0.45, 0.0, 0.0);
+        lHand.add(tc);
+        officerTitleClip = tc;
+
+        const fld = folder.clone(true);
+        fld.visible = true;
+        fld.scale.setScalar(lInvS * 1.10);
+        fld.position.set(-2.0, 9.0, 2.0);
+        fld.rotation.set(0.35, 0.25, -0.2);
+        lHand.add(fld);
+        officerGameFolder = fld;
+      }
+      if (rHand) {
+        const rws = new THREE.Vector3();
+        rHand.getWorldScale(rws);
+        const rInvS = 1 / Math.max(rws.x, 0.0001);
+
+        const gc = clipboard.clone(true);
+        gc.visible = true;
+        gc.scale.setScalar(rInvS * 1.05);
+        gc.position.set(0.0, 11.0, 3.0);
+        gc.rotation.set(0.25, -0.2, 0.1);
+        rHand.add(gc);
+        officerGameClip = gc;
+      }
+
+      playOfficerClip('chase', true, 1.0);
+      officerAnimMixer.update(0);
+      officerLastAnimTime = null;
+      return;
+    }
+
     const sculptedHead = cloneCharacterPart('OfficerHead', officerMatBindings, 1.032, curved, addOutline);
     if (sculptedHead) {
       head.clear();

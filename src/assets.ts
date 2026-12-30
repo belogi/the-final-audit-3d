@@ -14,9 +14,16 @@ export type BuildingModelKey =
   | 'CafeSet'
   | 'StorkyrkanTower';
 
+export interface AnimatedModelAsset {
+  scene: THREE.Group;
+  animations: THREE.AnimationClip[];
+}
+
 const obstacleTemplates = new Map<ObstacleModelKey, THREE.Group>();
 const buildingTemplates = new Map<BuildingModelKey, THREE.Group>();
 let characterPartsScene: THREE.Group | null = null;
+let animatedRunnerAsset: AnimatedModelAsset | null = null;
+let animatedOfficerAsset: AnimatedModelAsset | null = null;
 let loadPromise: Promise<void> | null = null;
 
 function convertToCurvedToon(root: THREE.Group, curved: boolean, isBuilding = false): void {
@@ -92,6 +99,16 @@ export function preloadGameModels(): Promise<void> {
       );
     });
 
+  const loadGLTF = (url: string): Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }> =>
+    new Promise((resolve, reject) => {
+      loader.load(
+        url,
+        (gltf) => resolve({ scene: gltf.scene, animations: gltf.animations }),
+        undefined,
+        (err) => reject(err)
+      );
+    });
+
   const obstacleEntries: [ObstacleModelKey, string][] = [
     ['van', './models/van.glb'],
     ['bike', './models/bike.glb'],
@@ -107,6 +124,12 @@ export function preloadGameModels(): Promise<void> {
     }),
     loadGLB('./models/characters.glb').then((scene) => {
       characterPartsScene = scene;
+    }),
+    loadGLTF('./models/runner_anim.glb').then((gltf) => {
+      animatedRunnerAsset = gltf;
+    }),
+    loadGLTF('./models/officer_anim.glb').then((gltf) => {
+      animatedOfficerAsset = gltf;
     }),
     loadGLB('./models/buildings.glb').then((scene) => {
       const keys: BuildingModelKey[] = [
@@ -138,6 +161,14 @@ export function preloadGameModels(): Promise<void> {
     });
 
   return loadPromise;
+}
+
+export function getAnimatedRunner(): AnimatedModelAsset | null {
+  return animatedRunnerAsset;
+}
+
+export function getAnimatedOfficer(): AnimatedModelAsset | null {
+  return animatedOfficerAsset;
 }
 
 export function cloneBuildingModel(key: BuildingModelKey): THREE.Group | null {
