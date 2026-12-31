@@ -255,7 +255,7 @@ function spawnDustPuff(x: number, y: number, z: number, baseScale = 1.0): void {
       map: dustTex,
       color: 0xfbf4e4,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.56,
       depthWrite: false,
     });
     const sprite = new THREE.Sprite(mat);
@@ -1049,10 +1049,10 @@ function update(dt: number): void {
   if (dustSpawnTimer <= 0) {
     dustSpawnTimer = 0.085;
     if (officerY < 0.08) {
-      spawnDustPuff(officerX + 0.24, 0.02, officerOffsetZ + 0.48, 0.78);
+      spawnDustPuff(officerX + 0.24, 0.02, officerOffsetZ + 0.44, 0.92);
     }
     if (playerY < 0.08 && boardTimer <= 0) {
-      spawnDustPuff(visualRunnerX - 0.05, 0.02, PLAYER_Z + 0.46, 0.54);
+      spawnDustPuff(visualRunnerX - 0.05, 0.02, PLAYER_Z + 0.44, 0.68);
     }
   }
   for (let i = dustPuffs.length - 1; i >= 0; i--) {
@@ -1062,7 +1062,7 @@ function update(dt: number): void {
     const prog = 1 - Math.max(0, dp.life / dp.maxLife);
     const sz = dp.baseScale * (0.72 + prog * 1.15);
     dp.mesh.scale.set(sz, sz, 1);
-    dp.mat.opacity = 0.50 * (1 - prog) * (1 - prog);
+    dp.mat.opacity = 0.56 * (1 - prog) * (1 - prog);
     if (dp.life <= 0) {
       scene.remove(dp.mesh);
       dp.mat.dispose();

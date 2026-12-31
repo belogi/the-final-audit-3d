@@ -137,7 +137,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   const clouds: THREE.Group[] = [];
   const cloudTopMat = new THREE.MeshBasicMaterial({ color: 0xfafcff, fog: false });
   const cloudMidMat = new THREE.MeshBasicMaterial({ color: 0xeaf2fa, fog: false });
-  const cloudShadeMat = new THREE.MeshBasicMaterial({ color: 0xbdd4ec, fog: false });
+  const cloudShadeMat = new THREE.MeshBasicMaterial({ color: 0xc8dcf2, fog: false });
   function makeCloud(scaleX: number, scaleY: number): THREE.Group {
     const cg = new THREE.Group();
     const parts: [number, number, number, number, THREE.Material][] = [
@@ -152,11 +152,11 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
       [0.2, -1.05, 0.0, 2.35, cloudShadeMat],
     ];
     for (const [x, y, z, r, mat] of parts) {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), mat);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 16), mat);
       m.position.set(x, y, z);
       cg.add(m);
     }
-    const base = new THREE.Mesh(new THREE.SphereGeometry(3.8, 12, 8), cloudShadeMat);
+    const base = new THREE.Mesh(new THREE.SphereGeometry(3.8, 20, 14), cloudShadeMat);
     base.scale.set(1.42, 0.24, 0.65);
     base.position.set(0.25, -1.32, 0);
     cg.add(base);
@@ -1024,27 +1024,27 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
         }
       }
 
-      // Fluttering Swedish flag mounted on a separate solid pier (clear of windows, lanterns, and awnings!)
+      // Fluttering Swedish flag mounted on a separate solid pier (lowered to clear top-right HUD pill!)
       if (Math.abs(slot.seed) % 4 === 1) {
         const flagZ = isThreeCol ? -0.94 * zScale : 2.56 * zScale;
         const mount = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.24, 0.14), ironMat);
-        mount.position.set(3.10, 5.45, flagZ);
+        mount.position.set(3.10, 4.65, flagZ);
         props.add(mount);
 
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.034, 1.55, 8), poleWoodMat);
-        pole.position.set(3.70, 5.92, flagZ);
+        pole.position.set(3.70, 5.12, flagZ);
         pole.rotation.z = -0.92;
         props.add(pole);
 
         const finial = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), brassMat);
-        finial.position.set(4.30, 6.40, flagZ);
+        finial.position.set(4.30, 5.60, flagZ);
         props.add(finial);
 
         const flag = new THREE.Mesh(sharedFlagGeo, flagMat);
-        flag.position.set(4.10, 5.90, flagZ);
+        flag.position.set(4.10, 5.10, flagZ);
         flag.rotation.y = -0.35;
         flag.rotation.z = -0.22;
-        flag.scale.set(0.65, 0.65, 0.65);
+        flag.scale.set(0.58, 0.58, 0.58);
         flag.userData.phase = slot.seed * 1.3;
         flags.push(flag);
         props.add(flag);
@@ -1082,9 +1082,10 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
           [-0.15, 0.78, -0.13, 0.18, bushDarkMat],
           [0.06, 0.96, -0.06, 0.17, bushLightMat],
           [-0.08, 0.92, 0.12, 0.15, bushMat],
+          [0.13, 0.89, -0.09, 0.14, bushLightMat],
         ];
         for (const [lx, ly, lz, lr, lm] of leafSpecs) {
-          const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(lr, 0), lm);
+          const leaf = new THREE.Mesh(new THREE.SphereGeometry(lr, 14, 10), lm);
           leaf.position.set(potX + lx, ly, potZ + lz);
           leaf.rotation.set(lx * 4, lz * 5, lr * 3);
           addSoftOutline(leaf, 1.045);

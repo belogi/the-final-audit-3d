@@ -223,43 +223,57 @@ export function createCobbleTexture(): THREE.CanvasTexture {
 }
 
 export function createPaverTexture(): THREE.CanvasTexture {
-  const [c, ctx] = makeCanvas(256, 256);
-  ctx.fillStyle = '#d9ccb4';
-  ctx.fillRect(0, 0, 256, 256);
+  const [c, ctx] = makeCanvas(512, 512);
+  ctx.fillStyle = '#887964';
+  ctx.fillRect(0, 0, 512, 512);
 
-  // Warm beige flagstones matching concept sidewalks
-  const rows = 2;
-  const cols = 2;
-  const cw = 256 / cols;
-  const ch = 256 / rows;
-  const shades = ['#d9ccb4', '#d2c4ab', '#dfd3bd', '#ccbda4'];
+  // Crisp 4x4 staggered brick-bond warm beige flagstones matching Gamla Stan sidewalks
+  const rows = 4;
+  const cols = 4;
+  const cw = 512 / cols;
+  const ch = 512 / rows;
+  const shades = ['#d9ccb4', '#d1c2a9', '#e0d4be', '#cabba1', '#d6c8af', '#cdbfa6'];
   for (let r = 0; r < rows; r++) {
-    for (let k = 0; k < cols; k++) {
-      ctx.fillStyle = shades[(r * 3 + k) % shades.length];
-      ctx.fillRect(k * cw + 2, r * ch + 2, cw - 4, ch - 4);
-      ctx.fillStyle = 'rgba(255, 250, 238, 0.16)';
-      ctx.fillRect(k * cw + 4, r * ch + 4, cw - 8, 8);
+    const shift = (r % 2) * (cw * 0.5);
+    for (let k = -1; k <= cols; k++) {
+      const x = k * cw + shift;
+      const y = r * ch;
+      ctx.fillStyle = shades[(r * 5 + (k + 4) * 3) % shades.length];
+      ctx.fillRect(x + 3, y + 3, cw - 6, ch - 6);
+      // Top-left bevel highlight
+      ctx.fillStyle = 'rgba(255, 250, 238, 0.26)';
+      ctx.fillRect(x + 4, y + 4, cw - 10, 8);
+      ctx.fillRect(x + 4, y + 4, 6, ch - 10);
+      // Bottom-right bevel shadow
+      ctx.fillStyle = 'rgba(42, 34, 28, 0.18)';
+      ctx.fillRect(x + 6, y + ch - 12, cw - 10, 8);
+      ctx.fillRect(x + cw - 10, y + 6, 6, ch - 10);
     }
   }
-  ctx.strokeStyle = '#a8987f';
-  ctx.lineWidth = 4;
-  for (let i = 0; i <= cols; i++) {
+  ctx.strokeStyle = '#887964';
+  ctx.lineWidth = 6;
+  for (let r = 0; r <= rows; r++) {
+    const y = r * ch;
     ctx.beginPath();
-    ctx.moveTo(i * cw, 0);
-    ctx.lineTo(i * cw, 256);
+    ctx.moveTo(0, y);
+    ctx.lineTo(512, y);
     ctx.stroke();
   }
-  for (let i = 0; i <= rows; i++) {
-    ctx.beginPath();
-    ctx.moveTo(0, i * ch);
-    ctx.lineTo(256, i * ch);
-    ctx.stroke();
+  for (let r = 0; r < rows; r++) {
+    const shift = (r % 2) * (cw * 0.5);
+    for (let k = -1; k <= cols; k++) {
+      const x = k * cw + shift;
+      ctx.beginPath();
+      ctx.moveTo(x, r * ch);
+      ctx.lineTo(x, (r + 1) * ch);
+      ctx.stroke();
+    }
   }
 
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 9);
+  tex.repeat.set(1.8, 5.4);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;

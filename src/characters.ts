@@ -237,6 +237,9 @@ export function createRunnerRig(curved = true): RunnerRig {
   };
 
   let glbTieTail: THREE.Group | null = null;
+  let animTieTail: THREE.Group | null = null;
+  let animTieSeg2: THREE.Mesh | null = null;
+  let animTieSeg3: THREE.Mesh | null = null;
   let animMixer: THREE.AnimationMixer | null = null;
   let animRoot: THREE.Group | null = null;
   let animActions: Record<string, THREE.AnimationAction> = {};
@@ -641,9 +644,53 @@ export function createRunnerRig(curved = true): RunnerRig {
         handCase.name = 'AttachedBriefcase';
         handCase.scale.setScalar(invS * 0.92);
         // Flip local +Y (handle) to -Y so handle sits inside palm and briefcase hangs straight down!
-        handCase.position.set(0.0, 24.0, 1.5);
+        handCase.position.set(0.0, 22.0, 2.0);
         handCase.rotation.set(Math.PI, Math.PI * 0.5, 0.0);
         rHand.add(handCase);
+      }
+
+      // Attach fluttering 3-segment crimson red tie tail to Spine2 (visible during run/jump)
+      const spineBone =
+        animRoot.getObjectByName('mixamorigSpine2') ??
+        animRoot.getObjectByName('mixamorig:Spine2') ??
+        animRoot.getObjectByName('mixamorigNeck') ??
+        animRoot.getObjectByName('mixamorig:Neck');
+      if (spineBone) {
+        const sws = new THREE.Vector3();
+        spineBone.getWorldScale(sws);
+        const sInv = 1 / Math.max(sws.x, 0.0001);
+        const tRoot = new THREE.Group();
+        tRoot.name = 'AttachedTieTail';
+        tRoot.scale.setScalar(sInv);
+        tRoot.position.set(-10.5, 12.0, -11.0);
+        tRoot.visible = false;
+
+        const seg1Geo = new THREE.BoxGeometry(0.068, 0.016, 0.19);
+        seg1Geo.translate(0, 0, -0.095);
+        const seg1 = new THREE.Mesh(seg1Geo, accentMat);
+        addOutline(seg1, 1.07, false);
+        tRoot.add(seg1);
+
+        const seg2Geo = new THREE.BoxGeometry(0.076, 0.014, 0.19);
+        seg2Geo.translate(0, 0, -0.095);
+        const seg2 = new THREE.Mesh(seg2Geo, accentMat);
+        seg2.position.set(0, 0, -0.17);
+        addOutline(seg2, 1.07, false);
+        seg1.add(seg2);
+
+        const seg3Geo = new THREE.ConeGeometry(0.052, 0.16, 4);
+        seg3Geo.rotateX(-Math.PI / 2);
+        seg3Geo.scale(1.05, 0.22, 1.0);
+        seg3Geo.translate(0, 0, -0.08);
+        const seg3 = new THREE.Mesh(seg3Geo, accentMat);
+        seg3.position.set(0, 0, -0.17);
+        addOutline(seg3, 1.07, false);
+        seg2.add(seg3);
+
+        spineBone.add(tRoot);
+        animTieTail = tRoot;
+        animTieSeg2 = seg2;
+        animTieSeg3 = seg3;
       }
 
       playRunnerClip('idle', true, 1.0);
@@ -773,7 +820,10 @@ export function createRunnerRig(curved = true): RunnerRig {
       let clip = 'run';
       let loop = true;
       let ts = Math.max(0.85, speedFactor * 1.08);
-      if (mode === 'stand' || mode === 'idle' || mode === 'hero' || mode === 'heroLunge') {
+      if (mode === 'heroLunge' || mode === 'hero') {
+        clip = 'hero';
+        ts = 1.0;
+      } else if (mode === 'stand' || mode === 'idle') {
         clip = 'idle';
         ts = 1.0;
       } else if (mode === 'jump') {
@@ -790,6 +840,34 @@ export function createRunnerRig(curved = true): RunnerRig {
 
       const attachedCase = animRoot.getObjectByName('AttachedBriefcase');
       if (attachedCase) attachedCase.visible = mode !== 'stand';
+
+      if (animTieTail) {
+        const showTie = mode === 'run' || mode === 'jump';
+        animTieTail.visible = showTie;
+        if (showTie) {
+          const ph = t * 11.5 * speedFactor;
+          // Negative X pitch counters Spine2 forward sprint lean so tie streams horizontally back behind right shoulder
+          animTieTail.rotation.set(
+            -0.68 + Math.sin(ph * 1.5) * 0.08,
+            0.62 + Math.sin(ph * 1.2) * 0.12,
+            -0.14 + Math.cos(ph) * 0.05
+          );
+          if (animTieSeg2) {
+            animTieSeg2.rotation.set(
+              Math.sin(ph * 1.5 - 0.9) * 0.12,
+              Math.sin(ph * 1.2 - 0.8) * 0.14,
+              Math.cos(ph - 0.7) * 0.07
+            );
+          }
+          if (animTieSeg3) {
+            animTieSeg3.rotation.set(
+              Math.sin(ph * 1.5 - 1.8) * 0.14,
+              Math.sin(ph * 1.2 - 1.6) * 0.14,
+              Math.cos(ph - 1.4) * 0.08
+            );
+          }
+        }
+      }
 
       // Slight grounded offset adjustment for slide
       animRoot.position.y = mode === 'slide' ? -0.06 : 0;
@@ -1496,10 +1574,10 @@ export function createOfficerRig(curved = true): OfficerRig {
 
         const tc = clipboard.clone(true);
         tc.visible = false;
-        tc.scale.setScalar(lInvS * 1.15);
-        tc.position.set(0.0, 14.0, 6.0);
-        // Local +Y of LeftHand points straight out toward camera in shake pose -> tilt +Z face toward camera!
-        tc.rotation.set(-Math.PI * 0.45, 0.0, 0.0);
+        tc.scale.setScalar(lInvS * 1.18);
+        tc.position.set(0.0, 16.0, 4.0);
+        // Raised shoulder-height left hand in charging shake pose -> face AUDIT stamp upright toward camera!
+        tc.rotation.set(-Math.PI * 0.42, 0.12, -0.28);
         lHand.add(tc);
         officerTitleClip = tc;
 
