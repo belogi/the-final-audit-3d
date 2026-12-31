@@ -200,7 +200,15 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   const sidewalkMat = makeToon({ map: paverTex, color: 0xffffff });
   const curbMat = makeToon({ color: 0xa9a49b });
   const curbTopMat = makeToon({ color: 0xc8c2b8 });
-  const laneLineMat = makeToon({ color: 0xe4dcc8, emissive: 0x000000, emissiveIntensity: 0, transparent: true, opacity: 0.48 });
+  const laneLineMat = makeToon({
+    color: 0xe4dcc8,
+    emissive: 0x000000,
+    emissiveIntensity: 0,
+    transparent: true,
+    opacity: 0.48,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
   const trimMat = makeToon({ color: 0xf6efe0 });
   const plinthMat = makeToon({ color: 0xb7ac98 });
   const shopGlassMat = makeToon({ map: createShopInteriorTexture(), color: 0xffffff });
@@ -239,6 +247,9 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     map: aoTex,
     transparent: true,
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
   applyWorldCurve(aoStripMat, 'curvedAO');
 
@@ -259,6 +270,9 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     map: propAOTex,
     transparent: true,
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
   });
   applyWorldCurve(propAOMat, 'curvedPropAO');
 
@@ -804,7 +818,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
       const wallAO = new THREE.Mesh(new THREE.PlaneGeometry(1.05, CHUNK_LENGTH, 1, 6), aoStripMat);
       wallAO.rotation.x = -Math.PI / 2;
       if (side > 0) wallAO.rotation.z = Math.PI;
-      wallAO.position.set(side * (ROAD_HALF_WIDTH + 2.55), 0.245, 0);
+      wallAO.position.set(side * (ROAD_HALF_WIDTH + 2.55), 0.248, 0);
       cg.add(wallAO);
 
       // Curb-to-cobblestone contact AO
@@ -820,7 +834,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
       for (const lz of [-6, 0, 6]) {
         const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.108, 2.35), laneLineMat);
         dash.rotation.x = -Math.PI / 2;
-        dash.position.set(lx, 0.016, lz);
+        dash.position.set(lx, 0.020, lz);
         laneDashes.push(dash);
         cg.add(dash);
       }
@@ -840,7 +854,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
         const zCenter = zCursor + w / 2;
         zCursor += w;
         const seed = idx * 7 + h * 3 + (side > 0 ? 2 : 0);
-        const stagger = ((seed % 3) - 1) * 0.14;
+        const stagger = (((idx * 7 + h * 2 + (side > 0 ? 1 : 0)) % 3) - 1) * 0.14;
         const forceHeroCafe = idx <= 3 && side < 0;
         const house = buildHouse(side, w, seed, forceHeroCafe);
         const hx = side * (ROAD_HALF_WIDTH + 6.2 + stagger);
@@ -860,6 +874,9 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
       }
     }
 
+    cg.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.frustumCulled = false;
+    });
     return cg;
   }
 
@@ -959,17 +976,17 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   // Closing curved row of 7 gabled Gamla Stan townhouses with pastel atmospheric haze
   const vistaColors = ['#d8946e', '#e4c27c', '#d08e7e', '#eadcb8', '#c8806c', '#e2b66e', '#d2a290'];
   for (let i = 0; i < 7; i++) {
-    const vx = -24 + i * 7.8;
-    const vh = 20 + (i % 3) * 3.8;
-    const vz = 9 + Math.abs(i - 3) * -2.2;
+    const vx = -26.0 + i * 8.4;
+    const vh = 21.5 + (i % 3) * 4.0;
+    const vz = -3 + Math.abs(i - 3) * -2.2;
     const hazeColorHex = hazeMix(vistaColors[i], 0.30);
     const upperF = Math.max(3, Math.floor((vh - 4.0) / 2.7));
     const vMat = makeToon({
-      map: createFacadeTexture(new THREE.Color(hazeColorHex).getStyle(), upperF, 7.6, vh, i, i % 4),
+      map: createFacadeTexture(new THREE.Color(hazeColorHex).getStyle(), upperF, 8.2, vh, i, i % 4),
       color: 0xffffff,
       curved: false,
     });
-    const b = new THREE.Mesh(new THREE.BoxGeometry(7.6, vh, 6.2), vMat);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(8.2, vh, 6.2), vMat);
     b.position.set(vx, vh / 2 - 4, vz);
     addSoftOutline(b, 1.01, false);
     vista.add(b);
@@ -1013,18 +1030,22 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
 
       slot.chunk.remove(slot.procGroup);
 
-      // Scaled house mesh (6.0m canonical width -> stretched cleanly along Z to 5/6/7m with zero gaps!)
+      // Scaled house mesh (6.0m canonical width -> flush on ROAD_HALF_WIDTH + 6.2 with zero seam cracks!)
       const zScale = slot.w / 6.0;
       const isThreeCol = key === 'House_Ochre' || key === 'House_Cream' || key === 'House_Mustard';
       const yaw = slot.side < 0 ? 0 : Math.PI;
-      model.position.set(slot.x, 0, slot.z);
+      const flushX = slot.side * (ROAD_HALF_WIDTH + 6.2);
+      model.position.set(flushX, 0, slot.z);
       model.rotation.y = yaw;
       model.scale.set(1, 1, zScale);
+      model.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.frustumCulled = false;
+      });
       slot.chunk.add(model);
 
       // Non-scaled street props group sibling aligned to facade front face (+X = 3.10 in local house coords)
       const props = new THREE.Group();
-      props.position.set(slot.x, 0, slot.z);
+      props.position.set(flushX, 0, slot.z);
       props.rotation.y = yaw;
       slot.chunk.add(props);
 
@@ -1083,7 +1104,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
           props.add(cafe);
           const tableAO = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 2.25), propAOMat);
           tableAO.rotation.x = -Math.PI / 2;
-          tableAO.position.set(3.12 + 1.20, 0.246, cafeZ);
+          tableAO.position.set(3.12 + 1.20, 0.254, cafeZ);
           props.add(tableAO);
         }
       } else if (awningZ === undefined || Math.abs(slot.seed) % 3 === 0) {
@@ -1091,7 +1112,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
         const potZ = 0.46 * zScale;
         const potAO = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.88), propAOMat);
         potAO.rotation.x = -Math.PI / 2;
-        potAO.position.set(potX, 0.246, potZ);
+        potAO.position.set(potX, 0.254, potZ);
         props.add(potAO);
         const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.18, 0.44, 10), potMat);
         pot.position.set(potX, 0.34, potZ);
@@ -1115,6 +1136,9 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
           props.add(leaf);
         }
       }
+      props.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.frustumCulled = false;
+      });
     }
 
     // Upgrade Storkyrkan cathedral tower with Blender GLB (non-bent!)

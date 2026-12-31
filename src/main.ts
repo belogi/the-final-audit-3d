@@ -38,7 +38,7 @@ renderer.toneMapping = THREE.NoToneMapping;
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xd8e8f4, 0.0042);
 
-const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 320);
+const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.5, 320);
 
 const msaaTarget = new THREE.WebGLRenderTarget(
   Math.max(1, Math.floor(window.innerWidth * initialDpr)),

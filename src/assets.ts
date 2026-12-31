@@ -40,6 +40,9 @@ function convertToCurvedToon(root: THREE.Group, curved: boolean, isBuilding = fa
       lowerName.includes('core');
     obj.castShadow = isBuilding ? !isDetailPlane && !lowerName.startsWith('st_') : true;
     obj.receiveShadow = false;
+    if (curved) {
+      obj.frustumCulled = false;
+    }
 
     const convertOne = (srcMat: THREE.Material): THREE.Material => {
       const cached = matCache.get(srcMat);
@@ -58,9 +61,11 @@ function convertToCurvedToon(root: THREE.Group, curved: boolean, isBuilding = fa
 
         if (srcMat.map) {
           srcMat.map.colorSpace = THREE.SRGBColorSpace;
+          srcMat.map.minFilter = THREE.LinearMipmapLinearFilter;
           srcMat.map.anisotropy = 8;
         }
         if (srcMat.normalMap) {
+          srcMat.normalMap.minFilter = THREE.LinearMipmapLinearFilter;
           srcMat.normalMap.anisotropy = 8;
         }
 
@@ -69,7 +74,9 @@ function convertToCurvedToon(root: THREE.Group, curved: boolean, isBuilding = fa
           color: srcMat.map ? 0xffffff : srcMat.color,
           map: srcMat.map ?? null,
           normalMap: srcMat.normalMap ?? null,
-          normalScale: srcMat.normalMap ? new THREE.Vector2(0.72, 0.72) : undefined,
+          normalScale: srcMat.normalMap
+            ? new THREE.Vector2(isBuilding ? 0.45 : 0.72, isBuilding ? 0.45 : 0.72)
+            : undefined,
           emissive: hasEmissive ? srcMat.emissive : 0x000000,
           emissiveIntensity: hasEmissive ? Math.min(1.5, srcMat.emissiveIntensity) : 0,
           side: isAwning || isGlassOrShop ? THREE.DoubleSide : THREE.FrontSide,
