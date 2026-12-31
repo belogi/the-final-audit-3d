@@ -25,7 +25,7 @@ export interface RunnerRig {
   hoverboard: THREE.Group;
   magnetAura: THREE.Group;
   upgradeFromGLB: () => void;
-  animate: (t: number, mode: 'run' | 'jump' | 'slide' | 'idle' | 'hero' | 'heroLunge' | 'stand', speedFactor?: number) => void;
+  animate: (t: number, mode: 'run' | 'jump' | 'slide' | 'idle' | 'hero' | 'heroLunge' | 'stand' | 'board', speedFactor?: number) => void;
 }
 
 export interface OfficerRig {
@@ -809,7 +809,7 @@ export function createRunnerRig(curved = true): RunnerRig {
 
   function animate(
     t: number,
-    mode: 'run' | 'jump' | 'slide' | 'idle' | 'hero' | 'heroLunge' | 'stand',
+    mode: 'run' | 'jump' | 'slide' | 'idle' | 'hero' | 'heroLunge' | 'stand' | 'board',
     speedFactor = 1
   ): void {
     // Active animated GLB mixer path (runner_anim.glb)
@@ -823,6 +823,9 @@ export function createRunnerRig(curved = true): RunnerRig {
       if (mode === 'heroLunge' || mode === 'hero') {
         clip = 'hero';
         ts = 1.0;
+      } else if (mode === 'board') {
+        clip = 'hero';
+        ts = 0.55;
       } else if (mode === 'stand' || mode === 'idle') {
         clip = 'idle';
         ts = 1.0;
@@ -842,13 +845,14 @@ export function createRunnerRig(curved = true): RunnerRig {
       if (attachedCase) attachedCase.visible = mode !== 'stand';
 
       if (animTieTail) {
-        const showTie = mode === 'run' || mode === 'jump';
+        const showTie = mode === 'run' || mode === 'jump' || mode === 'board';
         animTieTail.visible = showTie;
         if (showTie) {
           const ph = t * 11.5 * speedFactor;
-          // Negative X pitch counters Spine2 forward sprint lean so tie streams horizontally back behind right shoulder
+          const basePitch = mode === 'jump' ? -1.18 : -0.68;
+          // Negative X pitch counters Spine2 lean so tie streams cleanly back behind right shoulder
           animTieTail.rotation.set(
-            -0.68 + Math.sin(ph * 1.5) * 0.08,
+            basePitch + Math.sin(ph * 1.5) * 0.08,
             0.62 + Math.sin(ph * 1.2) * 0.12,
             -0.14 + Math.cos(ph) * 0.05
           );
@@ -869,8 +873,16 @@ export function createRunnerRig(curved = true): RunnerRig {
         }
       }
 
-      // Slight grounded offset adjustment for slide
-      animRoot.position.y = mode === 'slide' ? -0.06 : 0;
+      // Grounding, surfing stance on hoverboard, and slide offset
+      if (mode === 'board') {
+        animRoot.position.y = 0.16 + Math.sin(t * 7) * 0.02;
+        animRoot.rotation.y = 0.34;
+        hoverboard.position.y = 0.08 + Math.sin(t * 7) * 0.03;
+      } else {
+        animRoot.position.y = mode === 'slide' ? -0.06 : 0;
+        animRoot.rotation.y = 0;
+        hoverboard.position.y = 0.08;
+      }
 
       if (magnetAura.visible) {
         magnetAura.rotation.y = t * 2.8;
@@ -1577,7 +1589,7 @@ export function createOfficerRig(curved = true): OfficerRig {
         tc.scale.setScalar(lInvS * 1.18);
         tc.position.set(0.0, 16.0, 4.0);
         // Raised shoulder-height left hand in charging shake pose -> face AUDIT stamp upright toward camera!
-        tc.rotation.set(-Math.PI * 0.42, 0.12, -0.28);
+        tc.rotation.set(-Math.PI * 0.42, 0.14, -0.58);
         lHand.add(tc);
         officerTitleClip = tc;
 

@@ -117,48 +117,58 @@ export function preloadGameModels(): Promise<void> {
   ];
 
   loadPromise = Promise.all([
-    ...obstacleEntries.map(async ([key, url]) => {
-      const scene = await loadGLB(url);
-      convertToCurvedToon(scene, true);
-      obstacleTemplates.set(key, scene);
-    }),
-    loadGLB('./models/characters.glb').then((scene) => {
-      characterPartsScene = scene;
-    }),
-    loadGLTF('./models/runner_anim.glb').then((gltf) => {
-      animatedRunnerAsset = gltf;
-    }),
-    loadGLTF('./models/officer_anim.glb').then((gltf) => {
-      animatedOfficerAsset = gltf;
-    }),
-    loadGLB('./models/buildings.glb').then((scene) => {
-      const keys: BuildingModelKey[] = [
-        'House_Terracotta',
-        'House_Ochre',
-        'House_BrickRed',
-        'House_Cream',
-        'House_Salmon',
-        'House_Mustard',
-        'StreetLantern',
-        'CafeSet',
-        'StorkyrkanTower',
-      ];
-      for (const k of keys) {
-        const node = scene.getObjectByName(k);
-        if (!node) continue;
-        const tpl = node.clone(true) as THREE.Group;
-        tpl.position.set(0, 0, 0);
-        tpl.rotation.set(0, 0, 0);
-        tpl.scale.set(1, 1, 1);
-        convertToCurvedToon(tpl, k !== 'StorkyrkanTower', true);
-        buildingTemplates.set(k, tpl);
-      }
-    }),
-  ])
-    .then(() => undefined)
-    .catch((err) => {
-      console.warn('3D model preload fallback active:', err);
-    });
+    ...obstacleEntries.map(([key, url]) =>
+      loadGLB(url)
+        .then((scene) => {
+          convertToCurvedToon(scene, true);
+          obstacleTemplates.set(key, scene);
+        })
+        .catch((err) => {
+          console.warn(`Obstacle model ${key} fallback active:`, err);
+        })
+    ),
+    loadGLTF('./models/runner_anim.glb')
+      .then((gltf) => {
+        animatedRunnerAsset = gltf;
+      })
+      .catch((err) => {
+        console.warn('Runner animated model fallback active:', err);
+      }),
+    loadGLTF('./models/officer_anim.glb')
+      .then((gltf) => {
+        animatedOfficerAsset = gltf;
+      })
+      .catch((err) => {
+        console.warn('Officer animated model fallback active:', err);
+      }),
+    loadGLB('./models/buildings.glb')
+      .then((scene) => {
+        const keys: BuildingModelKey[] = [
+          'House_Terracotta',
+          'House_Ochre',
+          'House_BrickRed',
+          'House_Cream',
+          'House_Salmon',
+          'House_Mustard',
+          'StreetLantern',
+          'CafeSet',
+          'StorkyrkanTower',
+        ];
+        for (const k of keys) {
+          const node = scene.getObjectByName(k);
+          if (!node) continue;
+          const tpl = node.clone(true) as THREE.Group;
+          tpl.position.set(0, 0, 0);
+          tpl.rotation.set(0, 0, 0);
+          tpl.scale.set(1, 1, 1);
+          convertToCurvedToon(tpl, k !== 'StorkyrkanTower', true);
+          buildingTemplates.set(k, tpl);
+        }
+      })
+      .catch((err) => {
+        console.warn('Buildings model fallback active:', err);
+      }),
+  ]).then(() => undefined);
 
   return loadPromise;
 }

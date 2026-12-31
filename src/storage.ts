@@ -8,6 +8,7 @@ export const DEFAULT_SAVE: SaveState = {
   hoverboards: 3,
   magnetLevel: 1,
   muted: false,
+  shadows: true,
   leaderboard: [
     { name: 'Astrid K.', score: 42180, docs: 912 },
     { name: 'Lukas S.', score: 34900, docs: 745 },

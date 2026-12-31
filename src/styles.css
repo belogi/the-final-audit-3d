@@ -718,6 +718,107 @@ html, body {
   color: var(--panel-muted);
 }
 
+/* ==================== LOADING OVERLAY & FLOAT FEEDBACK ==================== */
+
+.loading-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #3c91e6 0%, #8bc6f3 58%, #f0e4cd 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+  opacity: 1;
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+
+.loading-overlay.loaded {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.loading-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.loading-title {
+  font-size: 28px;
+  font-weight: 900;
+  color: var(--gold);
+  -webkit-text-stroke: 3px var(--navy);
+  paint-order: stroke fill;
+  filter: drop-shadow(0 4px 0 #0d2346);
+  letter-spacing: -0.01em;
+}
+
+.loading-pill {
+  background: rgba(16, 36, 68, 0.88);
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  border-radius: 999px;
+  padding: 6px 18px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 12px rgba(8, 22, 48, 0.28);
+}
+
+.float-feedback {
+  position: absolute;
+  left: 50%;
+  top: 24%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.float-pop {
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--gold);
+  -webkit-text-stroke: 2.5px var(--navy);
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 #0d2346;
+  letter-spacing: 0.04em;
+  animation: floatPopAnim 0.95s ease-out forwards;
+}
+
+@keyframes floatPopAnim {
+  0% { opacity: 0; transform: translateY(10px) scale(0.8); }
+  18% { opacity: 1; transform: translateY(-4px) scale(1.1); }
+  100% { opacity: 0; transform: translateY(-44px) scale(0.95); }
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: var(--panel-bg);
+  border: 2px solid var(--panel-border);
+}
+
+.settings-row strong {
+  display: block;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.settings-row small {
+  font-size: 11.5px;
+  color: var(--panel-muted);
+}
+
 /* ==================== MOBILE RESPONSIVE ==================== */
 
 @media (max-width: 780px) {

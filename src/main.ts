@@ -7,7 +7,7 @@ import {
   ROAD_HALF_WIDTH,
   type ScreenMode,
 } from './types';
-import { loadSave, persistSave } from './storage';
+import { DEFAULT_SAVE, loadSave, persistSave } from './storage';
 import { sfx } from './audio';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -30,7 +30,7 @@ const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 const initialDpr = Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(initialDpr);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = save.shadows;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
@@ -95,13 +95,13 @@ const ColorGradeShader = {
 const colorGradePass = new ShaderPass(ColorGradeShader);
 composer.addPass(colorGradePass);
 
-// Warm golden Stockholm afternoon sun + cool blue sky bounce
-const hemiLight = new THREE.HemisphereLight(0xbcd6f5, 0xb89672, 0.72);
+// Warm golden Stockholm afternoon sun + cool blue sky bounce (warmer right-sidewalk bounce!)
+const hemiLight = new THREE.HemisphereLight(0xc2dcf8, 0xd4b692, 0.84);
 scene.add(hemiLight);
 
 const sunLight = new THREE.DirectionalLight(0xffd9a0, 2.0);
 sunLight.position.set(13, 28, 10);
-sunLight.castShadow = true;
+sunLight.castShadow = save.shadows;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 1;
 sunLight.shadow.camera.far = 120;
@@ -176,6 +176,7 @@ preloadGameModels().then(() => {
     o.mesh = group;
   }
   shotModelsReady = true;
+  document.getElementById('loading-overlay')?.classList.add('loaded');
 });
 
 // =========================================================================
@@ -188,6 +189,7 @@ interface ActiveObstacle {
   halfZ: number;
   height: number;
   jumpable: boolean;
+  slideable: boolean;
   mesh: THREE.Group;
 }
 
@@ -312,6 +314,18 @@ let officerLane = 0;
 
 let waveTimer = 0;
 let pickupTimer = 0;
+let lastMult = 1;
+
+function showFloatPopup(text: string): void {
+  if (SHOT) return;
+  const host = document.getElementById('float-feedback');
+  if (!host) return;
+  const el = document.createElement('div');
+  el.className = 'float-pop';
+  el.textContent = text;
+  host.appendChild(el);
+  setTimeout(() => el.remove(), 950);
+}
 
 // =========================================================================
 // RESIZE & CAMERA HELPERS
@@ -349,14 +363,14 @@ function clearEntities(): void {
 }
 
 function addObstacle(kind: ObstacleKind, laneIdx: number, zPos: number): void {
-  const { group, halfZ, height, jumpable } = createObstacleMesh(kind);
+  const { group, halfZ, height, jumpable, slideable } = createObstacleMesh(kind);
   // Prevent waves from spawning two overlapping obstacles in the same lane
   if (obstacles.some((o) => o.lane === laneIdx && Math.abs(o.z - zPos) < o.halfZ + halfZ + 4.5)) {
     return;
   }
   group.position.set(laneIdx * LANE_WIDTH, 0, zPos);
   scene.add(group);
-  obstacles.push({ kind, lane: laneIdx, z: zPos, halfZ, height, jumpable, mesh: group });
+  obstacles.push({ kind, lane: laneIdx, z: zPos, halfZ, height, jumpable, slideable, mesh: group });
 }
 
 function resolveSafePickupY(laneIdx: number, xOffset: number, yPos: number, zPos: number): number | null {
@@ -364,10 +378,12 @@ function resolveSafePickupY(laneIdx: number, xOffset: number, yPos: number, zPos
   // Floor guard: keep tilted, bobbing sheets cleanly above y=0 cobblestone road
   let safeY = Math.max(0.56, yPos);
 
-  // Obstacle clearance guard: lift cleanly above jumpable obstacles or skip inside tall vehicles
+  // Obstacle clearance guard: lift cleanly above jumpable obstacles, allow low docs under slideable signs, skip inside tall vehicles
   for (const o of obstacles) {
     if (Math.abs(x - o.lane * LANE_WIDTH) < 1.40 && Math.abs(zPos - o.z) < o.halfZ + 1.35) {
-      if (o.jumpable) {
+      if (o.slideable) {
+        safeY = Math.min(safeY, 0.62);
+      } else if (o.jumpable) {
         safeY = Math.max(safeY, o.height + 0.72);
       } else {
         return null;
@@ -453,8 +469,25 @@ function spawnWave(): void {
   for (let i = 0; i < blockCount; i++) {
     const l = lanes[i];
     const r = Math.random();
-    const kind: ObstacleKind = r < 0.34 ? 'barrier' : r < 0.62 ? 'van' : r < 0.82 ? 'tram' : 'bike';
-    addObstacle(kind, l, baseZ - (kind === 'tram' ? 6 : 0));
+    const kind: ObstacleKind =
+      r < 0.28 ? 'barrier' :
+      r < 0.50 ? 'sign' :
+      r < 0.72 ? 'van' :
+      r < 0.86 ? 'tram' : 'bike';
+    const zObs = baseZ - (kind === 'tram' ? 6 : 0);
+    addObstacle(kind, l, zObs);
+
+    // Reward jumps over barriers/bikes and slides under overhead signs with crisp doc arcs/trails
+    if ((kind === 'barrier' || kind === 'bike') && Math.random() < 0.5) {
+      for (let j = 0; j < 5; j++) {
+        const jt = j / 4;
+        addPickup('doc', l, 1.05 + Math.sin(jt * Math.PI) * 1.45, zObs + 4.4 - j * 2.2, j * 0.4);
+      }
+    } else if (kind === 'sign' && Math.random() < 0.6) {
+      for (let j = 0; j < 5; j++) {
+        addPickup('doc', l, 0.62, zObs + 4.4 - j * 2.2, j * 0.4);
+      }
+    }
   }
 
   // Always guarantee a crisp trail of documents down the open lane!
@@ -522,6 +555,7 @@ function resetRun(): void {
   officer.root.rotation.z = 0;
   waveTimer = 2.4;
   pickupTimer = 1.6;
+  lastMult = 1;
   if (SHOT === 'gameplay') spawnConceptLayout();
   else spawnOpeningSpectacle();
   updateHud();
@@ -566,6 +600,7 @@ function activateHoverboard(): void {
   boardTimer = boardMax;
   sfx.powerup();
   persistSave(save);
+  showFloatPopup('HOVERBOARD!');
   updateHud();
 }
 
@@ -582,6 +617,12 @@ function togglePause(): void {
 
 function triggerGameOver(): void {
   screen = 'gameover';
+  playerY = 0;
+  velY = 0;
+  isJumping = false;
+  slideTimer = 0;
+  runner.root.position.y = 0;
+  runner.root.rotation.z = 0;
   officerOffsetZ = 1.15;
   officerY = 0;
   officerVelY = 0;
@@ -780,15 +821,17 @@ function update(dt: number): void {
       const zOverlap = Math.abs(o.z - PLAYER_Z) < o.halfZ + 0.42;
       const xOverlap = Math.abs(o.lane * LANE_WIDTH - playerX) < 1.05;
       if (zOverlap && xOverlap) {
-        if (o.jumpable && playerY > o.height - 0.16) {
-          // Clean jump over barrier or pastry bike!
+        if ((o.jumpable && playerY > o.height - 0.16) || (o.slideable && slideTimer > 0 && playerY < 0.35)) {
+          // Clean jump over barrier/bike or clean slide under overhead sign!
         } else if (boardTimer > 0) {
           // Hoverboard absorbs crash + clears obstacle + 1.2s invulnerability!
           boardTimer = 0;
           invulnTimer = 1.2;
           shakeTimer = 0.25;
           hitstopTimer = 0.06;
+          officerOffsetZ = 1.85;
           sfx.shieldBreak();
+          showFloatPopup('SHIELD SAVED!');
           spawnSparkBurst(o.mesh.position.clone().add(new THREE.Vector3(0, 1, 0)), 'shield');
           scene.remove(o.mesh);
           obstacles.splice(i, 1);
@@ -839,12 +882,19 @@ function update(dt: number): void {
         runDocs += 1;
         save.totalDocs += 1;
         score += 25 * mult;
+        const newMult = 1 + Math.floor(runDocs / 12) * 0.5;
+        if (newMult > lastMult) {
+          lastMult = newMult;
+          showFloatPopup(`x${Number.isInteger(newMult) ? newMult : newMult.toFixed(1)}!`);
+        }
+        if (runDocs % 5 === 0) persistSave(save);
         sfx.doc();
         spawnSparkBurst(p.mesh.position, 'doc');
       } else if (p.kind === 'magnet') {
         magnetMax = 9 + (save.magnetLevel - 1) * 2.5;
         magnetTimer = magnetMax;
         sfx.powerup();
+        showFloatPopup('MAGNET!');
         spawnSparkBurst(p.mesh.position, 'powerup');
       }
       scene.remove(p.mesh);
@@ -884,7 +934,7 @@ function update(dt: number): void {
   runner.magnetAura.visible = magnetTimer > 0;
   runner.root.visible = invulnTimer <= 0 || Math.floor(time * 16) % 2 === 0;
 
-  const rMode = slideTimer > 0 ? 'slide' : isJumping ? 'jump' : 'run';
+  const rMode = slideTimer > 0 ? 'slide' : isJumping ? 'jump' : boardTimer > 0 ? 'board' : 'run';
   runner.animate(time, rMode, speed / 20);
 
   // Update Skatteverket Officer — deterministic concept framing in QA shot, smart obstacle-avoiding chase AI in live play!
@@ -894,6 +944,8 @@ function update(dt: number): void {
     officerY = 0;
     officer.root.rotation.z = 0;
   } else {
+    // Dynamically relax chase distance toward 3.5m during clean running
+    officerOffsetZ += (3.5 - officerOffsetZ) * Math.min(1, dt * 0.25);
     const officerZ = officerOffsetZ;
     const tallLookahead = Math.max(8.0, speed * 0.44);
     const lowLookahead = Math.max(4.0, speed * 0.21);
@@ -1192,7 +1244,7 @@ function showPauseModal(): void {
     </div>
   `);
   document.getElementById('m-resume')!.onclick = togglePause;
-  document.getElementById('m-menu')!.onclick = () => { closeModal(); screen = 'title'; syncScreens(); };
+  document.getElementById('m-menu')!.onclick = () => { persistSave(save); closeModal(); screen = 'title'; syncScreens(); };
 }
 
 function showGameOverModal(finalScore: number, newBest: boolean): void {
@@ -1265,9 +1317,64 @@ function showLeaderboardModal(): void {
 // =========================================================================
 // WIRE EVENTS & INPUTS
 // =========================================================================
+function showSettingsModal(): void {
+  let armedReset = false;
+  showModal(`
+    <h3 class="modal-title">Settings</h3>
+    <p class="modal-sub">Audio, graphics &amp; local save options</p>
+    <div class="settings-row">
+      <div><strong>Sound Effects</strong><small>Jump, slide, documents &amp; stamp audio</small></div>
+      <button id="set-sound" class="opt-btn ${save.muted ? '' : 'active'}" type="button">${save.muted ? 'Muted' : 'On'}</button>
+    </div>
+    <div class="settings-row">
+      <div><strong>Shadows</strong><small>Disable for extra FPS on older devices</small></div>
+      <button id="set-shadows" class="opt-btn ${save.shadows ? 'active' : ''}" type="button">${save.shadows ? 'High' : 'Off'}</button>
+    </div>
+    <div class="settings-row">
+      <div><strong>Controls</strong><small>Arrows/WASD · Space jump · Down slide · H board · P pause</small></div>
+    </div>
+    <div class="settings-row">
+      <div><strong>Saved Progress</strong><small>Documents, high score &amp; boosts</small></div>
+      <button id="set-reset" class="buy-btn" style="background:#dc2626;border-color:#7f1d1d;" type="button">Reset</button>
+    </div>
+    <button id="m-close" class="opt-btn" type="button">Close</button>
+  `);
+  document.getElementById('set-sound')!.onclick = () => {
+    toggleMute();
+    showSettingsModal();
+  };
+  document.getElementById('set-shadows')!.onclick = () => {
+    save.shadows = !save.shadows;
+    renderer.shadowMap.enabled = save.shadows;
+    sunLight.castShadow = save.shadows;
+    renderer.shadowMap.needsUpdate = true;
+    persistSave(save);
+    sfx.click();
+    showSettingsModal();
+  };
+  const resetBtn = document.getElementById('set-reset') as HTMLButtonElement;
+  resetBtn.onclick = () => {
+    if (!armedReset) {
+      armedReset = true;
+      resetBtn.textContent = 'Confirm?';
+      return;
+    }
+    const fresh = structuredClone(DEFAULT_SAVE);
+    Object.assign(save, fresh);
+    sfx.muted = save.muted;
+    renderer.shadowMap.enabled = save.shadows;
+    sunLight.castShadow = save.shadows;
+    renderer.shadowMap.needsUpdate = true;
+    persistSave(save);
+    syncScreens();
+    showSettingsModal();
+  };
+  document.getElementById('m-close')!.onclick = closeModal;
+}
+
 document.getElementById('play-btn')!.onclick = startRun;
 document.getElementById('open-boosts-btn')!.onclick = () => { sfx.click(); showBoostsModal(); };
-document.getElementById('settings-btn-title')!.onclick = () => { sfx.click(); showBoostsModal(); };
+document.getElementById('settings-btn-title')!.onclick = () => { sfx.click(); showSettingsModal(); };
 document.getElementById('open-leader-btn')!.onclick = () => { sfx.click(); showLeaderboardModal(); };
 document.getElementById('pause-btn')!.onclick = togglePause;
 document.getElementById('hud-board-btn')!.onclick = activateHoverboard;

@@ -13,6 +13,7 @@ export interface SaveState {
   hoverboards: number;
   magnetLevel: number;
   muted: boolean;
+  shadows: boolean;
   leaderboard: LeaderboardEntry[];
 }
 

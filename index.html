@@ -87,6 +87,7 @@
       </div>
 
       <!-- Left active power-up bars -->
+      <div id="float-feedback" class="float-feedback" aria-hidden="true"></div>
       <div id="powerup-stack" class="powerup-stack">
         <div id="bar-magnet" class="powerup-bar hidden">
           <span class="pu-icon magnet-bg" aria-hidden="true">🧲</span>
@@ -116,7 +117,15 @@
       </div>
     </section>
 
-    <!-- MODAL (PAUSE / GAME OVER / BOOSTS / LEADERBOARD) -->
+    <!-- LOADING OVERLAY -->
+    <div id="loading-overlay" class="loading-overlay" aria-live="polite">
+      <div class="loading-card">
+        <div class="loading-title">THE FINAL AUDIT 3D</div>
+        <div class="loading-pill">Loading Gamla Stan...</div>
+      </div>
+    </div>
+
+    <!-- MODAL (PAUSE / GAME OVER / BOOSTS / SETTINGS / LEADERBOARD) -->
     <div id="modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true">
       <div id="modal-card" class="modal-card"></div>
     </div>

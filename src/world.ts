@@ -133,33 +133,49 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
   );
   scene.add(skyDome);
 
-  // === FLUFFY 3-TONE STORYBOOK CLOUDS ===
+  // === SOFT PAINTED STORYBOOK CLOUDS ===
   const clouds: THREE.Group[] = [];
-  const cloudTopMat = new THREE.MeshBasicMaterial({ color: 0xfafcff, fog: false });
-  const cloudMidMat = new THREE.MeshBasicMaterial({ color: 0xeaf2fa, fog: false });
-  const cloudShadeMat = new THREE.MeshBasicMaterial({ color: 0xc8dcf2, fog: false });
+  const cloudCanvas = document.createElement('canvas');
+  cloudCanvas.width = 512;
+  cloudCanvas.height = 256;
+  const cctx = cloudCanvas.getContext('2d')!;
+  const drawPuff = (x: number, y: number, r: number, colInner: string, colOuter: string) => {
+    const gr = cctx.createRadialGradient(x, y, r * 0.14, x, y, r);
+    gr.addColorStop(0.0, colInner);
+    gr.addColorStop(0.66, colInner);
+    gr.addColorStop(1.0, colOuter);
+    cctx.fillStyle = gr;
+    cctx.beginPath();
+    cctx.arc(x, y, r, 0, Math.PI * 2);
+    cctx.fill();
+  };
+  // Soft pale blue-grey underside shadow lobes
+  drawPuff(138, 178, 72, 'rgba(202, 224, 246, 0.92)', 'rgba(202, 224, 246, 0)');
+  drawPuff(252, 184, 88, 'rgba(198, 220, 244, 0.92)', 'rgba(198, 220, 244, 0)');
+  drawPuff(368, 180, 72, 'rgba(202, 224, 246, 0.90)', 'rgba(202, 224, 246, 0)');
+  // Soft mid-tone billow
+  drawPuff(112, 152, 62, 'rgba(242, 247, 253, 0.95)', 'rgba(242, 247, 253, 0)');
+  drawPuff(402, 156, 58, 'rgba(242, 247, 253, 0.94)', 'rgba(242, 247, 253, 0)');
+  drawPuff(185, 134, 78, 'rgba(250, 252, 255, 0.98)', 'rgba(250, 252, 255, 0)');
+  drawPuff(328, 136, 76, 'rgba(248, 251, 255, 0.98)', 'rgba(248, 251, 255, 0)');
+  // Bright sunlit top crown
+  drawPuff(254, 108, 86, 'rgba(255, 255, 255, 1.0)', 'rgba(255, 255, 255, 0)');
+  drawPuff(194, 114, 62, 'rgba(255, 255, 255, 0.96)', 'rgba(255, 255, 255, 0)');
+  drawPuff(316, 118, 60, 'rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0)');
+  const cloudTex = new THREE.CanvasTexture(cloudCanvas);
+  cloudTex.colorSpace = THREE.SRGBColorSpace;
+  const cloudMat = new THREE.MeshBasicMaterial({
+    map: cloudTex,
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    side: THREE.DoubleSide,
+  });
+  const sharedCloudGeo = new THREE.PlaneGeometry(11.6, 5.8);
   function makeCloud(scaleX: number, scaleY: number): THREE.Group {
     const cg = new THREE.Group();
-    const parts: [number, number, number, number, THREE.Material][] = [
-      [-3.5, -0.35, -0.1, 1.75, cloudMidMat],
-      [-2.1, 0.35, 0.1, 2.25, cloudTopMat],
-      [-0.5, 1.25, 0.25, 2.65, cloudTopMat],
-      [1.45, 0.85, 0.18, 2.45, cloudTopMat],
-      [3.0, 0.05, -0.05, 1.95, cloudMidMat],
-      [4.1, -0.45, -0.15, 1.45, cloudMidMat],
-      [-1.0, -0.55, 0.3, 1.95, cloudMidMat],
-      [1.2, -0.60, 0.28, 1.85, cloudMidMat],
-      [0.2, -1.05, 0.0, 2.35, cloudShadeMat],
-    ];
-    for (const [x, y, z, r, mat] of parts) {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 16), mat);
-      m.position.set(x, y, z);
-      cg.add(m);
-    }
-    const base = new THREE.Mesh(new THREE.SphereGeometry(3.8, 20, 14), cloudShadeMat);
-    base.scale.set(1.42, 0.24, 0.65);
-    base.position.set(0.25, -1.32, 0);
-    cg.add(base);
+    const plane = new THREE.Mesh(sharedCloudGeo, cloudMat);
+    cg.add(plane);
     cg.scale.set(scaleX, scaleY, 1.0);
     return cg;
   }
@@ -1050,10 +1066,17 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
         props.add(flag);
       }
 
-      // Sidewalk CafeSet clone (centered under shopfront, clear of ShopSill 3.42, DoorStep, and curb!)
+      // Sidewalk CafeSet aligned directly under sculpted red-white striped awnings!
+      const AWNING_CAFE_Z: Partial<Record<BuildingModelKey, number>> = {
+        House_Ochre: 0.0,
+        House_BrickRed: 0.88,
+        House_Cream: -1.50,
+        House_Salmon: -1.66,
+      };
+      const awningZ = AWNING_CAFE_Z[key];
       const wantCafe = slot.forceHeroCafe || Math.abs(slot.seed) % 3 === 1 || (slot.side < 0 && Math.abs(slot.seed) % 3 !== 0);
-      if (wantCafe) {
-        const cafeZ = -1.18 * zScale;
+      if (awningZ !== undefined && wantCafe) {
+        const cafeZ = awningZ * zScale;
         const cafe = cloneBuildingModel('CafeSet');
         if (cafe) {
           cafe.position.set(3.12 + 1.20, 0.24, cafeZ);
@@ -1063,7 +1086,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
           tableAO.position.set(3.12 + 1.20, 0.246, cafeZ);
           props.add(tableAO);
         }
-      } else if (Math.abs(slot.seed) % 3 === 0) {
+      } else if (awningZ === undefined || Math.abs(slot.seed) % 3 === 0) {
         const potX = 3.12 + 0.80;
         const potZ = 0.46 * zScale;
         const potAO = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.88), propAOMat);

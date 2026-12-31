@@ -8,7 +8,7 @@ import {
 } from './toon';
 import { cloneObstacleModel } from './assets';
 
-export type ObstacleKind = 'barrier' | 'van' | 'tram' | 'bike';
+export type ObstacleKind = 'barrier' | 'van' | 'tram' | 'bike' | 'sign';
 export type PickupKind = 'doc' | 'magnet';
 
 let barrierTexCache: THREE.CanvasTexture | null = null;
@@ -89,11 +89,12 @@ function getDocSparkleMat(): THREE.MeshBasicMaterial {
   return mat;
 }
 
-const OBSTACLE_SPECS: Record<ObstacleKind, { halfZ: number; height: number; jumpable: boolean }> = {
-  barrier: { halfZ: 0.45, height: 1.12, jumpable: true },
-  van: { halfZ: 2.1, height: 2.55, jumpable: false },
-  tram: { halfZ: 4.35, height: 3.3, jumpable: false },
-  bike: { halfZ: 0.95, height: 1.18, jumpable: true },
+const OBSTACLE_SPECS: Record<ObstacleKind, { halfZ: number; height: number; jumpable: boolean; slideable: boolean }> = {
+  barrier: { halfZ: 0.45, height: 1.12, jumpable: true, slideable: false },
+  van: { halfZ: 2.1, height: 2.55, jumpable: false, slideable: false },
+  tram: { halfZ: 4.35, height: 3.3, jumpable: false, slideable: false },
+  bike: { halfZ: 0.95, height: 1.18, jumpable: true, slideable: false },
+  sign: { halfZ: 0.45, height: 2.45, jumpable: false, slideable: true },
 };
 
 function getObstacleAOMat(): THREE.MeshBasicMaterial {
@@ -122,8 +123,8 @@ function getObstacleAOMat(): THREE.MeshBasicMaterial {
 }
 let obstacleAOMatCache: THREE.MeshBasicMaterial | null = null;
 
-export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; halfZ: number; height: number; jumpable: boolean } {
-  const glbClone = cloneObstacleModel(kind);
+export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; halfZ: number; height: number; jumpable: boolean; slideable: boolean } {
+  const glbClone = kind === 'sign' ? null : cloneObstacleModel(kind);
   if (glbClone) {
     const wrap = new THREE.Group();
     wrap.add(glbClone);
@@ -204,7 +205,61 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
       g.add(cap);
     }
 
-    return { group: g, halfZ: 0.45, height: 1.12, jumpable: true };
+    return { group: g, halfZ: 0.45, height: 1.12, jumpable: true, slideable: false };
+  }
+
+  if (kind === 'sign') {
+    const ironMat = makeToon({ color: 0x334155 });
+    const redMat = makeToon({ color: 0xdc2626 });
+    const yellowMat = makeToon({ color: 0xfacc15 });
+    const stripeMat = makeToon({ map: getBarrierTex(), color: 0xffffff, side: THREE.DoubleSide });
+
+    // Slim iron support posts flanking the open slide gap (clear width 2.0m, clearance height 1.28m)
+    for (const sx of [-1.06, 1.06]) {
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.10, 0.56), ironMat);
+      foot.position.set(sx, 0.05, 0);
+      foot.castShadow = true;
+      addOutline(foot, 1.04);
+      g.add(foot);
+
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.35, 0.11), ironMat);
+      post.position.set(sx, 1.175, 0);
+      post.castShadow = true;
+      addOutline(post, 1.04);
+      g.add(post);
+
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), yellowMat);
+      cap.position.set(sx, 2.38, 0);
+      g.add(cap);
+    }
+
+    // Overhead clearance signboard spanning y = 1.28..1.98
+    const board = new THREE.Mesh(new THREE.BoxGeometry(2.32, 0.70, 0.16), redMat);
+    board.position.set(0, 1.63, 0);
+    board.castShadow = true;
+    addOutline(board, 1.03);
+    g.add(board);
+
+    const frontFace = new THREE.Mesh(new THREE.PlaneGeometry(2.24, 0.62), stripeMat);
+    frontFace.position.set(0, 1.63, 0.088);
+    g.add(frontFace);
+
+    const backFace = new THREE.Mesh(new THREE.PlaneGeometry(2.24, 0.62), stripeMat);
+    backFace.position.set(0, 1.63, -0.088);
+    backFace.rotation.y = Math.PI;
+    g.add(backFace);
+
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.11, 0.20), yellowMat);
+    topBar.position.set(0, 2.04, 0);
+    addOutline(topBar, 1.03);
+    g.add(topBar);
+
+    const ao = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.0), getObstacleAOMat());
+    ao.rotation.x = -Math.PI / 2;
+    ao.position.y = 0.02;
+    g.add(ao);
+
+    return { group: g, halfZ: 0.45, height: 2.45, jumpable: false, slideable: true };
   }
 
   if (kind === 'van') {
@@ -276,7 +331,7 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
       }
     }
 
-    return { group: g, halfZ: 2.1, height: 2.55, jumpable: false };
+    return { group: g, halfZ: 2.1, height: 2.55, jumpable: false, slideable: false };
   }
 
   if (kind === 'tram') {
@@ -345,7 +400,7 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
       g.add(b);
     }
 
-    return { group: g, halfZ: 4.35, height: 3.3, jumpable: false };
+    return { group: g, halfZ: 4.35, height: 3.3, jumpable: false, slideable: false };
   }
 
   // Pastry Cargo Bike (kanelbullar + flowers + spoked wheels + frame!)
@@ -411,7 +466,7 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
     g.add(hub);
   }
 
-  return { group: g, halfZ: 0.95, height: 1.18, jumpable: true };
+  return { group: g, halfZ: 0.95, height: 1.18, jumpable: true, slideable: false };
 }
 
 export function createPickupMesh(kind: PickupKind): THREE.Group {
