@@ -27,12 +27,12 @@ const HOUSE_MODEL_KEYS: BuildingModelKey[] = [
 
 // Sampled Gamla Stan palette mixing warm ochre, orange, brick red, pale cream, salmon, & yellow
 const BUILDING_PALETTES: { wall: string; roof: string; awning: string; stripe?: string }[] = [
-  { wall: '#d88456', roof: '#4a4f57', awning: '#efe3c8', stripe: '#b45b44' }, // warm terracotta peach + striped cream/terracotta awning
-  { wall: '#e4b664', roof: '#5b5f66', awning: '#efe3c8' }, // golden Stockholm ochre + cream canvas
-  { wall: '#c46c58', roof: '#4d525a', awning: '#efe3c8' }, // muted brick terracotta + warm cream canvas
-  { wall: '#ecdeb8', roof: '#545860', awning: '#efe3c8' }, // warm butter cream + cream canvas
-  { wall: '#d48a78', roof: '#4f545c', awning: '#efe3c8', stripe: '#b45b44' }, // dusty salmon rose + striped café awning
-  { wall: '#e6c270', roof: '#62483f', awning: '#86403d' }, // warm mustard yellow + muted burgundy canvas
+  { wall: '#d88456', roof: '#4a4f57', awning: '#faf6ee', stripe: '#c9302c' }, // warm terracotta peach + red/white striped awning
+  { wall: '#e4b664', roof: '#5b5f66', awning: '#faf6ee', stripe: '#c9302c' }, // golden Stockholm ochre + red/white striped awning
+  { wall: '#c46c58', roof: '#4d525a', awning: '#faf6ee', stripe: '#c9302c' }, // muted brick terracotta + red/white striped awning
+  { wall: '#ecdeb8', roof: '#545860', awning: '#faf6ee', stripe: '#c9302c' }, // warm butter cream + red/white striped awning
+  { wall: '#d48a78', roof: '#4f545c', awning: '#faf6ee', stripe: '#c9302c' }, // dusty salmon rose + red/white striped awning
+  { wall: '#e6c270', roof: '#62483f', awning: '#faf6ee', stripe: '#c9302c' }, // warm mustard yellow + red/white striped awning
 ];
 
 const WIDTH_PATTERNS = [
