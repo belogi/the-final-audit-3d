@@ -56,6 +56,8 @@ export function applyWorldCurve(mat: THREE.Material, cacheTag = 'curved'): void 
 export interface ToonOpts {
   color?: THREE.ColorRepresentation;
   map?: THREE.Texture | null;
+  normalMap?: THREE.Texture | null;
+  normalScale?: THREE.Vector2;
   emissive?: THREE.ColorRepresentation;
   emissiveIntensity?: number;
   side?: THREE.Side;
@@ -72,6 +74,8 @@ export function makeToon(opts: ToonOpts): THREE.MeshToonMaterial {
   const mat = new THREE.MeshToonMaterial({
     color: opts.color ?? 0xffffff,
     map: opts.map ?? null,
+    normalMap: opts.normalMap ?? null,
+    normalScale: opts.normalScale ?? new THREE.Vector2(1, 1),
     gradientMap: getToonGradient(),
     emissive: opts.emissive !== undefined ? new THREE.Color(opts.emissive) : new THREE.Color(0x000000),
     emissiveIntensity: opts.emissiveIntensity ?? 0,
@@ -84,7 +88,15 @@ export function makeToon(opts: ToonOpts): THREE.MeshToonMaterial {
     polygonOffsetFactor: opts.polygonOffsetFactor ?? 0,
   });
   if (opts.curved !== false) {
-    applyWorldCurve(mat, opts.map ? 'toon_map' : 'toon_solid');
+    const tag =
+      opts.map && opts.normalMap
+        ? 'toon_map_nrm'
+        : opts.map
+          ? 'toon_map'
+          : opts.normalMap
+            ? 'toon_nrm'
+            : 'toon_solid';
+    applyWorldCurve(mat, tag);
   }
   return mat;
 }

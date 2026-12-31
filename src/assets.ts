@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { makeToon } from './toon';
 
 export type ObstacleModelKey = 'van' | 'bike' | 'barrier' | 'tram';
@@ -57,13 +58,18 @@ function convertToCurvedToon(root: THREE.Group, curved: boolean, isBuilding = fa
 
         if (srcMat.map) {
           srcMat.map.colorSpace = THREE.SRGBColorSpace;
-          srcMat.map.anisotropy = 4;
+          srcMat.map.anisotropy = 8;
+        }
+        if (srcMat.normalMap) {
+          srcMat.normalMap.anisotropy = 8;
         }
 
         const isAwning = srcMat.name.toLowerCase().includes('awning');
         const toon = makeToon({
           color: srcMat.map ? 0xffffff : srcMat.color,
           map: srcMat.map ?? null,
+          normalMap: srcMat.normalMap ?? null,
+          normalScale: srcMat.normalMap ? new THREE.Vector2(0.72, 0.72) : undefined,
           emissive: hasEmissive ? srcMat.emissive : 0x000000,
           emissiveIntensity: hasEmissive ? Math.min(1.5, srcMat.emissiveIntensity) : 0,
           side: isAwning || isGlassOrShop ? THREE.DoubleSide : THREE.FrontSide,
@@ -89,6 +95,9 @@ export function preloadGameModels(): Promise<void> {
   if (loadPromise) return loadPromise;
 
   const loader = new GLTFLoader();
+  const dracoLoader = new DRACOLoader();
+  dracoLoader.setDecoderPath('./draco/');
+  loader.setDRACOLoader(dracoLoader);
   const loadGLB = (url: string): Promise<THREE.Group> =>
     new Promise((resolve, reject) => {
       loader.load(
@@ -168,7 +177,9 @@ export function preloadGameModels(): Promise<void> {
       .catch((err) => {
         console.warn('Buildings model fallback active:', err);
       }),
-  ]).then(() => undefined);
+  ]).then(() => {
+    dracoLoader.dispose();
+  });
 
   return loadPromise;
 }

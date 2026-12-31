@@ -578,10 +578,10 @@ export function createRunnerRig(curved = true): RunnerRig {
         if (m instanceof THREE.MeshStandardMaterial || m instanceof THREE.MeshPhysicalMaterial) {
           if (m.map) {
             m.map.colorSpace = THREE.SRGBColorSpace;
-            m.map.anisotropy = 4;
+            m.map.anisotropy = 8;
           }
           if (m.normalMap) {
-            m.normalMap.anisotropy = 4;
+            m.normalMap.anisotropy = 8;
           }
           m.metalness = 0.0;
           m.roughness = 0.80;
