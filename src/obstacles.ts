@@ -15,6 +15,28 @@ let barrierTexCache: THREE.CanvasTexture | null = null;
 let docTexCache: THREE.CanvasTexture | null = null;
 let docGlowMatCache: THREE.MeshBasicMaterial | null = null;
 let docSparkleMatCache: THREE.MeshBasicMaterial | null = null;
+let obstacleAOMatCache: THREE.MeshBasicMaterial | null = null;
+
+// Cached shared geometries & materials (zero per-spawn VBO/shader creation)
+let docSheetGeoCache: THREE.PlaneGeometry | null = null;
+let docGlowGeoCache: THREE.PlaneGeometry | null = null;
+let docSparkleGeoCache: THREE.PlaneGeometry | null = null;
+let docSheetMatCache: THREE.MeshToonMaterial | null = null;
+let magnetTemplateCache: THREE.Group | null = null;
+const obstacleAOGeoCache: Partial<Record<ObstacleKind, THREE.PlaneGeometry>> = {};
+const proceduralObstacleTemplates: Partial<Record<ObstacleKind, THREE.Group>> = {};
+
+const obstaclePools: Record<ObstacleKind, THREE.Group[]> = {
+  barrier: [],
+  van: [],
+  tram: [],
+  bike: [],
+  sign: [],
+};
+const pickupPools: Record<PickupKind, THREE.Group[]> = {
+  doc: [],
+  magnet: [],
+};
 
 function getBarrierTex(): THREE.CanvasTexture {
   if (!barrierTexCache) barrierTexCache = createBarrierStripeTexture();
@@ -65,7 +87,6 @@ function getDocSparkleMat(): THREE.MeshBasicMaterial {
   grad.addColorStop(0.4, 'rgba(255, 232, 130, 0.92)');
   grad.addColorStop(1, 'rgba(255, 210, 60, 0)');
   ctx.fillStyle = grad;
-  // Crisp 4-point star
   ctx.beginPath();
   ctx.moveTo(32, 2);
   ctx.quadraticCurveTo(36, 28, 62, 32);
@@ -97,6 +118,14 @@ const OBSTACLE_SPECS: Record<ObstacleKind, { halfZ: number; height: number; jump
   sign: { halfZ: 0.45, height: 2.45, jumpable: false, slideable: true },
 };
 
+const OBSTACLE_AO_SIZES: Record<ObstacleKind, [number, number]> = {
+  barrier: [2.6, 1.4],
+  van: [2.5, 4.9],
+  tram: [2.7, 9.4],
+  bike: [1.8, 2.3],
+  sign: [2.6, 1.0],
+};
+
 function getObstacleAOMat(): THREE.MeshBasicMaterial {
   if (obstacleAOMatCache) return obstacleAOMatCache;
   const c = document.createElement('canvas');
@@ -116,42 +145,34 @@ function getObstacleAOMat(): THREE.MeshBasicMaterial {
     transparent: true,
     opacity: 0.62,
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
   applyWorldCurve(mat, 'curvedObsAO');
   obstacleAOMatCache = mat;
   return mat;
 }
-let obstacleAOMatCache: THREE.MeshBasicMaterial | null = null;
 
-export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; halfZ: number; height: number; jumpable: boolean; slideable: boolean } {
-  const glbClone = kind === 'sign' ? null : cloneObstacleModel(kind);
-  if (glbClone) {
-    const wrap = new THREE.Group();
-    wrap.add(glbClone);
-    if (kind === 'barrier') {
-      const ao = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.4), getObstacleAOMat());
-      ao.rotation.x = -Math.PI / 2;
-      ao.position.y = 0.02;
-      wrap.add(ao);
-    } else if (kind === 'van') {
-      const ao = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 4.9), getObstacleAOMat());
-      ao.rotation.x = -Math.PI / 2;
-      ao.position.y = 0.02;
-      wrap.add(ao);
-    } else if (kind === 'tram') {
-      const ao = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 9.4), getObstacleAOMat());
-      ao.rotation.x = -Math.PI / 2;
-      ao.position.y = 0.02;
-      wrap.add(ao);
-    } else if (kind === 'bike') {
-      const ao = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 2.3), getObstacleAOMat());
-      ao.rotation.x = -Math.PI / 2;
-      ao.position.y = 0.02;
-      wrap.add(ao);
-    }
-    return { group: wrap, ...OBSTACLE_SPECS[kind] };
+function getObstacleAOGeo(kind: ObstacleKind): THREE.PlaneGeometry {
+  let geo = obstacleAOGeoCache[kind];
+  if (!geo) {
+    const [w, h] = OBSTACLE_AO_SIZES[kind];
+    geo = new THREE.PlaneGeometry(w, h);
+    obstacleAOGeoCache[kind] = geo;
   }
+  return geo;
+}
 
+function disableFrustumCulling(root: THREE.Object3D): void {
+  root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      obj.frustumCulled = false;
+    }
+  });
+}
+
+function buildProceduralObstacleTemplate(kind: ObstacleKind): THREE.Group {
   const g = new THREE.Group();
 
   if (kind === 'barrier') {
@@ -159,7 +180,6 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
     const darkMat = makeToon({ color: 0x334155 });
     const stripeMat = makeToon({ map: getBarrierTex(), color: 0xffffff, side: THREE.DoubleSide });
 
-    // Wide sturdy feet + angled sawhorse legs
     for (const sx of [-0.78, 0.78]) {
       const foot = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.78), redMat);
       foot.position.set(sx, 0.07, 0);
@@ -181,7 +201,6 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
       g.add(legB);
     }
 
-    // Bold diagonal red-and-white crossbar facing STRAIGHT toward the camera (+Z) — NO thick hull eating stripes!
     const boardCore = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.42, 0.16), redMat);
     boardCore.position.set(0, 0.88, 0);
     boardCore.castShadow = true;
@@ -197,7 +216,6 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
     backFace.rotation.y = Math.PI;
     g.add(backFace);
 
-    // Round dark bolt caps
     for (const sx of [-0.78, 0.78]) {
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.22, 12), darkMat);
       cap.rotation.x = Math.PI / 2;
@@ -205,7 +223,7 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
       g.add(cap);
     }
 
-    return { group: g, halfZ: 0.45, height: 1.12, jumpable: true, slideable: false };
+    return g;
   }
 
   if (kind === 'sign') {
@@ -214,7 +232,6 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
     const yellowMat = makeToon({ color: 0xfacc15 });
     const stripeMat = makeToon({ map: getBarrierTex(), color: 0xffffff, side: THREE.DoubleSide });
 
-    // Slim iron support posts flanking the open slide gap (clear width 2.0m, clearance height 1.28m)
     for (const sx of [-1.06, 1.06]) {
       const foot = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.10, 0.56), ironMat);
       foot.position.set(sx, 0.05, 0);
@@ -233,7 +250,6 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
       g.add(cap);
     }
 
-    // Overhead clearance signboard spanning y = 1.28..1.98
     const board = new THREE.Mesh(new THREE.BoxGeometry(2.32, 0.70, 0.16), redMat);
     board.position.set(0, 1.63, 0);
     board.castShadow = true;
@@ -254,12 +270,12 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
     addOutline(topBar, 1.03);
     g.add(topBar);
 
-    const ao = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.0), getObstacleAOMat());
+    const ao = new THREE.Mesh(getObstacleAOGeo('sign'), getObstacleAOMat());
     ao.rotation.x = -Math.PI / 2;
     ao.position.y = 0.02;
     g.add(ao);
 
-    return { group: g, halfZ: 0.45, height: 2.45, jumpable: false, slideable: true };
+    return g;
   }
 
   if (kind === 'van') {
@@ -272,14 +288,12 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
     const tailMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
     const trimMat = makeToon({ color: 0x475569 });
 
-    // Main rounded body
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.92, 1.98, 4.1), yellowMat);
     body.position.set(0, 1.24, 0);
     body.castShadow = true;
     addOutline(body, 1.03);
     g.add(body);
 
-    // Rounded vintage roof cap
     const roof = new THREE.Mesh(new THREE.CapsuleGeometry(0.92, 2.2, 6, 12), lightYellow);
     roof.rotation.x = Math.PI / 2;
     roof.scale.set(1.0, 1.0, 0.24);
@@ -287,7 +301,6 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
     addOutline(roof, 1.035);
     g.add(roof);
 
-    // Front (+Z facing player!) windshield, headlights, silver grille & bumper
     const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.72, 0.08), glassMat);
     windshield.position.set(0, 1.72, 2.04);
     g.add(windshield);
@@ -301,7 +314,6 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
       ring.position.set(sx, 0.88, 2.08);
       g.add(ring);
 
-      // Rear taillights (-Z)
       const tl = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.08), tailMat);
       tl.position.set(sx, 0.92, -2.05);
       g.add(tl);
@@ -316,7 +328,6 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
     addOutline(bumperF, 1.04);
     g.add(bumperF);
 
-    // 4 chunky wheels with hubcaps
     for (const sx of [-0.96, 0.96]) {
       for (const sz of [-1.25, 1.25]) {
         const w = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.40, 0.28, 14), wheelMat);
@@ -331,7 +342,7 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
       }
     }
 
-    return { group: g, halfZ: 2.1, height: 2.55, jumpable: false, slideable: false };
+    return g;
   }
 
   if (kind === 'tram') {
@@ -342,28 +353,24 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
     const lampMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
     const darkMat = makeToon({ color: 0x1e293b });
 
-    // Lower sky-blue hull
     const lower = new THREE.Mesh(new THREE.BoxGeometry(2.02, 1.38, 8.6), blueMat);
     lower.position.set(0, 1.05, 0);
     lower.castShadow = true;
     addOutline(lower, 1.022);
     g.add(lower);
 
-    // Upper cream passenger body
     const upper = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.32, 8.5), creamMat);
     upper.position.set(0, 2.38, 0);
     upper.castShadow = true;
     addOutline(upper, 1.022);
     g.add(upper);
 
-    // Rounded roof & pantograph
     const roof = new THREE.Mesh(new THREE.CapsuleGeometry(0.95, 6.7, 6, 12), roofMat);
     roof.rotation.x = Math.PI / 2;
     roof.scale.set(1.0, 1.0, 0.25);
     roof.position.set(0, 3.05, 0);
     g.add(roof);
 
-    // Pantograph
     for (const sx of [-0.35, 0.35]) {
       const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.0, 6), darkMat);
       arm.position.set(sx, 3.55, 1.5);
@@ -374,7 +381,6 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
     wireBar.position.set(0, 4.02, 1.5);
     g.add(wireBar);
 
-    // Front headlight & windshield facing player (+Z)
     const ws = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.92, 0.08), glassMat);
     ws.position.set(0, 2.36, 4.26);
     g.add(ws);
@@ -384,7 +390,6 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
     hl.position.set(0, 1.12, 4.30);
     g.add(hl);
 
-    // Side windows
     for (let sz = -3.0; sz <= 3.0; sz += 1.5) {
       for (const sx of [-1.01, 1.01]) {
         const sw = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.85, 1.05), glassMat);
@@ -393,17 +398,16 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
       }
     }
 
-    // Rail bogies
     for (const sz of [-2.8, 2.8]) {
       const b = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.42, 1.5), darkMat);
       b.position.set(0, 0.22, sz);
       g.add(b);
     }
 
-    return { group: g, halfZ: 4.35, height: 3.3, jumpable: false, slideable: false };
+    return g;
   }
 
-  // Pastry Cargo Bike (kanelbullar + flowers + spoked wheels + frame!)
+  // Pastry Cargo Bike
   const woodMat = makeToon({ color: 0xa66a38 });
   const blueFrameMat = makeToon({ color: 0x1d4e89 });
   const wheelMat = makeToon({ color: 0x1f2937 });
@@ -412,14 +416,12 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
   const pinkMat = makeToon({ color: 0xf472b6 });
   const greenMat = makeToon({ color: 0x22c55e });
 
-  // Front wooden cargo box
   const box = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.62, 1.05), woodMat);
   box.position.set(0, 0.62, 0.35);
   box.castShadow = true;
   addOutline(box, 1.045);
   g.add(box);
 
-  // Golden cinnamon buns & flowers peeking out!
   for (let i = 0; i < 6; i++) {
     const bun = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), bunMat);
     bun.scale.set(1.0, 0.68, 1.0);
@@ -434,7 +436,6 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
   flower.position.set(0.34, 1.12, 0.62);
   g.add(flower);
 
-  // Bike twin-tube frame + saddle + handlebars
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.92, 8), blueFrameMat);
   stem.position.set(0, 0.88, -0.35);
   stem.rotation.x = 0.25;
@@ -447,7 +448,6 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
   saddle.position.set(0, 1.04, -0.78);
   g.add(saddle);
 
-  // Three spoked wheels (2 front flanking box, 1 rear)
   const wheelCoords: [number, number, number][] = [
     [-0.66, 0.38, 0.35],
     [0.66, 0.38, 0.35],
@@ -466,43 +466,75 @@ export function createObstacleMesh(kind: ObstacleKind): { group: THREE.Group; ha
     g.add(hub);
   }
 
-  return { group: g, halfZ: 0.95, height: 1.18, jumpable: true, slideable: false };
+  return g;
 }
 
-export function createPickupMesh(kind: PickupKind): THREE.Group {
-  const g = new THREE.Group();
+function buildFreshObstacle(kind: ObstacleKind): THREE.Group {
+  const glbClone = kind === 'sign' ? null : cloneObstacleModel(kind);
+  if (glbClone) {
+    const wrap = new THREE.Group();
+    wrap.add(glbClone);
+    const ao = new THREE.Mesh(getObstacleAOGeo(kind), getObstacleAOMat());
+    ao.rotation.x = -Math.PI / 2;
+    ao.position.y = 0.02;
+    wrap.add(ao);
+    wrap.userData.isGLB = true;
+    disableFrustumCulling(wrap);
+    return wrap;
+  }
 
+  let tpl = proceduralObstacleTemplates[kind];
+  if (!tpl) {
+    tpl = buildProceduralObstacleTemplate(kind);
+    disableFrustumCulling(tpl);
+    proceduralObstacleTemplates[kind] = tpl;
+  }
+  const cloned = tpl.clone(true);
+  cloned.userData.isGLB = false;
+  disableFrustumCulling(cloned);
+  return cloned;
+}
+
+function buildFreshPickup(kind: PickupKind): THREE.Group {
   if (kind === 'doc') {
-    // Crisp glowing DoubleSide tax document plane (UVs ALWAYS intact — zero brown slabs!)
-    const tex = getDocTex();
-    const mat = makeToon({
-      map: tex,
-      color: 0xffffff,
-      emissive: 0xfff8e2,
-      emissiveIntensity: 0.24,
-      side: THREE.DoubleSide,
-    });
-    const sheetGeo = new THREE.PlaneGeometry(0.46, 0.60, 6, 8);
-    const sPos = sheetGeo.attributes.position;
-    for (let i = 0; i < sPos.count; i++) {
-      const x = sPos.getX(i);
-      const y = sPos.getY(i);
-      const curl = Math.sin(x * 3.8 + y * 2.4) * 0.036 + x * y * 0.18;
-      sPos.setZ(i, curl);
+    if (!docSheetGeoCache) {
+      const sheetGeo = new THREE.PlaneGeometry(0.46, 0.60, 6, 8);
+      const sPos = sheetGeo.attributes.position;
+      for (let i = 0; i < sPos.count; i++) {
+        const x = sPos.getX(i);
+        const y = sPos.getY(i);
+        const curl = Math.sin(x * 3.8 + y * 2.4) * 0.036 + x * y * 0.18;
+        sPos.setZ(i, curl);
+      }
+      sheetGeo.computeVertexNormals();
+      docSheetGeoCache = sheetGeo;
     }
-    sheetGeo.computeVertexNormals();
-    const sheet = new THREE.Mesh(sheetGeo, mat);
+    if (!docGlowGeoCache) {
+      docGlowGeoCache = new THREE.PlaneGeometry(0.80, 0.80);
+    }
+    if (!docSparkleGeoCache) {
+      docSparkleGeoCache = new THREE.PlaneGeometry(0.095, 0.095);
+    }
+    if (!docSheetMatCache) {
+      docSheetMatCache = makeToon({
+        map: getDocTex(),
+        color: 0xffffff,
+        emissive: 0xfff8e2,
+        emissiveIntensity: 0.24,
+        side: THREE.DoubleSide,
+      });
+    }
+
+    const g = new THREE.Group();
+    const sheet = new THREE.Mesh(docSheetGeoCache, docSheetMatCache);
     sheet.rotation.z = -0.08;
     sheet.castShadow = false;
     g.add(sheet);
 
-    // Soft radial golden glow behind sheet
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.80, 0.80), getDocGlowMat());
+    const glow = new THREE.Mesh(docGlowGeoCache, getDocGlowMat());
     glow.position.z = -0.04;
     g.add(glow);
 
-    // 6 crisp twinkling 4-point gold star sparkles around the document
-    const sparkleGeo = new THREE.PlaneGeometry(0.095, 0.095);
     const sparkleMat = getDocSparkleMat();
     const sparkleOffsets: [number, number][] = [
       [-0.29, 0.27],
@@ -514,34 +546,129 @@ export function createPickupMesh(kind: PickupKind): THREE.Group {
     ];
     const sparkles: THREE.Mesh[] = [];
     for (const [sx, sy] of sparkleOffsets) {
-      const sp = new THREE.Mesh(sparkleGeo, sparkleMat);
+      const sp = new THREE.Mesh(docSparkleGeoCache, sparkleMat);
       sp.position.set(sx, sy, 0.05);
       g.add(sp);
       sparkles.push(sp);
     }
     g.userData.sparkles = sparkles;
-    g.scale.setScalar(1.0);
+    disableFrustumCulling(g);
     return g;
   }
 
-  // Magnet Pickup
-  const redMat = makeToon({ color: 0xef4444, emissive: 0x7f1d1d, emissiveIntensity: 0.25 });
-  const silverMat = makeToon({ color: 0xe2e8f0, emissive: 0x94a3b8, emissiveIntensity: 0.2 });
+  if (!magnetTemplateCache) {
+    const m = new THREE.Group();
+    const redMat = makeToon({ color: 0xef4444, emissive: 0x7f1d1d, emissiveIntensity: 0.25 });
+    const silverMat = makeToon({ color: 0xe2e8f0, emissive: 0x94a3b8, emissiveIntensity: 0.2 });
 
-  const arc = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.11, 10, 18, Math.PI), redMat);
-  addOutline(arc, 1.07);
-  g.add(arc);
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.11, 10, 18, Math.PI), redMat);
+    addOutline(arc, 1.07);
+    m.add(arc);
 
-  for (const sx of [-0.32, 0.32]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.22, 10), redMat);
-    leg.position.set(sx, -0.11, 0);
-    addOutline(leg, 1.07);
-    g.add(leg);
+    for (const sx of [-0.32, 0.32]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.22, 10), redMat);
+      leg.position.set(sx, -0.11, 0);
+      addOutline(leg, 1.07);
+      m.add(leg);
 
-    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.12, 10), silverMat);
-    tip.position.set(sx, -0.26, 0);
-    addOutline(tip, 1.07);
-    g.add(tip);
+      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.12, 10), silverMat);
+      tip.position.set(sx, -0.26, 0);
+      addOutline(tip, 1.07);
+      m.add(tip);
+    }
+    disableFrustumCulling(m);
+    magnetTemplateCache = m;
   }
-  return g;
+  const clone = magnetTemplateCache.clone(true);
+  disableFrustumCulling(clone);
+  return clone;
+}
+
+export function acquireObstacleMesh(kind: ObstacleKind): {
+  group: THREE.Group;
+  halfZ: number;
+  height: number;
+  jumpable: boolean;
+  slideable: boolean;
+} {
+  const pool = obstaclePools[kind];
+  const group = pool.pop() ?? buildFreshObstacle(kind);
+  group.position.set(0, 0, 0);
+  group.rotation.set(0, 0, 0);
+  group.scale.setScalar(1);
+  group.visible = true;
+  return { group, ...OBSTACLE_SPECS[kind] };
+}
+
+export function releaseObstacleMesh(kind: ObstacleKind, group: THREE.Group): void {
+  group.visible = false;
+  obstaclePools[kind].push(group);
+}
+
+export function acquirePickupMesh(kind: PickupKind): THREE.Group {
+  const pool = pickupPools[kind];
+  const group = pool.pop() ?? buildFreshPickup(kind);
+  group.position.set(0, 0, 0);
+  group.rotation.set(0, 0, 0);
+  group.scale.setScalar(1);
+  group.visible = true;
+  const sparkles = group.userData.sparkles as THREE.Mesh[] | undefined;
+  if (sparkles) {
+    for (let i = 0; i < sparkles.length; i++) {
+      sparkles[i].scale.setScalar(1);
+    }
+  }
+  return group;
+}
+
+export function releasePickupMesh(kind: PickupKind, group: THREE.Group): void {
+  group.visible = false;
+  pickupPools[kind].push(group);
+}
+
+export function createObstacleMesh(kind: ObstacleKind): {
+  group: THREE.Group;
+  halfZ: number;
+  height: number;
+  jumpable: boolean;
+  slideable: boolean;
+} {
+  return acquireObstacleMesh(kind);
+}
+
+export function createPickupMesh(kind: PickupKind): THREE.Group {
+  return acquirePickupMesh(kind);
+}
+
+export function prewarmEntityPools(): { kind: ObstacleKind | PickupKind; isPickup: boolean; group: THREE.Group }[] {
+  const obstacleKinds: ObstacleKind[] = ['barrier', 'sign', 'van', 'tram', 'bike'];
+  for (const kind of obstacleKinds) {
+    obstaclePools[kind].length = 0;
+  }
+  const samples: { kind: ObstacleKind | PickupKind; isPickup: boolean; group: THREE.Group }[] = [];
+
+  for (const kind of obstacleKinds) {
+    for (let i = 0; i < 3; i++) {
+      const g = buildFreshObstacle(kind);
+      g.visible = false;
+      obstaclePools[kind].push(g);
+    }
+    samples.push({ kind, isPickup: false, group: obstaclePools[kind][0] });
+  }
+
+  for (let i = 0; i < 32 - pickupPools.doc.length; i++) {
+    const g = buildFreshPickup('doc');
+    g.visible = false;
+    pickupPools.doc.push(g);
+  }
+  samples.push({ kind: 'doc', isPickup: true, group: pickupPools.doc[0] });
+
+  for (let i = 0; i < 3 - pickupPools.magnet.length; i++) {
+    const g = buildFreshPickup('magnet');
+    g.visible = false;
+    pickupPools.magnet.push(g);
+  }
+  samples.push({ kind: 'magnet', isPickup: true, group: pickupPools.magnet[0] });
+
+  return samples;
 }

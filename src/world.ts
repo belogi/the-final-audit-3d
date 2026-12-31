@@ -496,7 +496,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     const wall = new THREE.Mesh(new THREE.BoxGeometry(depth, h, w), wallMats);
     wall.position.set(0, h / 2, 0);
     wall.receiveShadow = false;
-    wall.castShadow = true;
+    wall.castShadow = side > 0;
     addSoftOutline(wall, 1.007);
     hg.add(wall);
 
@@ -877,12 +877,31 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
     cg.traverse((o) => {
       if (o instanceof THREE.Mesh) o.frustumCulled = false;
     });
+    const rightShadowMeshes: THREE.Mesh[] = [];
+    cg.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.castShadow) {
+        rightShadowMeshes.push(o);
+      }
+    });
+    cg.userData.rightShadowMeshes = rightShadowMeshes;
     return cg;
+  }
+
+  function syncChunkShadowRange(ch: THREE.Group): void {
+    const cast = ch.position.z > -64 && ch.position.z < 26;
+    if (ch.userData.shadowActive === cast) return;
+    ch.userData.shadowActive = cast;
+    const list = ch.userData.rightShadowMeshes as THREE.Mesh[] | undefined;
+    if (!list) return;
+    for (let i = 0; i < list.length; i++) {
+      list[i].castShadow = cast;
+    }
   }
 
   for (let i = 0; i < NUM_CHUNKS; i++) {
     const ch = buildChunk(i);
     ch.position.z = 18 - i * CHUNK_LENGTH;
+    syncChunkShadowRange(ch);
     chunks.push(ch);
     scene.add(ch);
   }
@@ -1022,6 +1041,10 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
 
     // Clear procedural flag references (replaced with crisp GLB-mounted flags!)
     flags.length = 0;
+    for (const ch of chunks) {
+      ch.userData.rightShadowMeshes = [];
+      ch.userData.shadowActive = undefined;
+    }
 
     for (const slot of houseSlots) {
       const key = HOUSE_MODEL_KEYS[slot.pIdx];
@@ -1038,8 +1061,16 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
       model.position.set(flushX, 0, slot.z);
       model.rotation.y = yaw;
       model.scale.set(1, 1, zScale);
+      const rightShadows = slot.chunk.userData.rightShadowMeshes as THREE.Mesh[];
       model.traverse((o) => {
-        if (o instanceof THREE.Mesh) o.frustumCulled = false;
+        if (o instanceof THREE.Mesh) {
+          o.frustumCulled = false;
+          if (slot.side < 0) {
+            o.castShadow = false;
+          } else if (o.castShadow) {
+            rightShadows.push(o);
+          }
+        }
       });
       slot.chunk.add(model);
 
@@ -1148,11 +1179,16 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
       towerGLB.position.set(0, -4.0, 0);
       vista.add(towerGLB);
     }
+
+    for (const ch of chunks) {
+      syncChunkShadowRange(ch);
+    }
   }
 
   function reset(): void {
     for (let i = 0; i < chunks.length; i++) {
       chunks[i].position.z = 18 - i * CHUNK_LENGTH;
+      syncChunkShadowRange(chunks[i]);
     }
   }
 
@@ -1163,6 +1199,7 @@ export function createGamlaStanWorld(scene: THREE.Scene): GamlaStanWorld {
       if (ch.position.z > 28) {
         ch.position.z -= totalLen;
       }
+      syncChunkShadowRange(ch);
     }
 
     // Gentle Swedish flag flutter

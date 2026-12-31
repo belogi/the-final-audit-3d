@@ -17,7 +17,15 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { getPaperIconSVG, getSpeakerSVG } from './toon';
 import { createRunnerRig, createOfficerRig } from './characters';
 import { createGamlaStanWorld } from './world';
-import { createObstacleMesh, createPickupMesh, type ObstacleKind, type PickupKind } from './obstacles';
+import {
+  acquireObstacleMesh,
+  acquirePickupMesh,
+  prewarmEntityPools,
+  releaseObstacleMesh,
+  releasePickupMesh,
+  type ObstacleKind,
+  type PickupKind,
+} from './obstacles';
 import { preloadGameModels } from './assets';
 
 // =========================================================================
@@ -27,7 +35,12 @@ const save = loadSave();
 sfx.muted = save.muted;
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: false,
+  powerPreference: 'high-performance',
+  stencil: false,
+});
 const initialDpr = Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(initialDpr);
 renderer.shadowMap.enabled = save.shadows;
@@ -49,7 +62,10 @@ const composer = new EffectComposer(renderer, msaaTarget);
 composer.setPixelRatio(initialDpr);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  new THREE.Vector2(
+    Math.max(1, Math.floor(window.innerWidth * 0.5)),
+    Math.max(1, Math.floor(window.innerHeight * 0.5))
+  ),
   0.12,
   0.35,
   0.96
@@ -162,19 +178,40 @@ let shotFrame = 0;
 let shotDone = false;
 const SHOT_TARGET_FRAMES = SHOT === 'title' ? 90 : SHOT === 'gameplay' ? 75 : 60;
 
-// Preload Blender GLB models and hot-swap characters, buildings & active obstacles
+// Preload Blender GLB models, pre-warm entity/particle pools & compile curved shaders before hiding loader
 preloadGameModels().then(() => {
   world.upgradeFromGLB();
   runner.upgradeFromGLB();
   officer.upgradeFromGLB();
+  const samples = prewarmEntityPools();
   for (const o of obstacles) {
     const pos = o.mesh.position.clone();
     scene.remove(o.mesh);
-    const { group } = createObstacleMesh(o.kind);
+    const { group } = acquireObstacleMesh(o.kind);
     group.position.copy(pos);
-    scene.add(group);
+    if (!group.parent) scene.add(group);
     o.mesh = group;
   }
+  const prevBoardVis = runner.hoverboard.visible;
+  const prevMagVis = runner.magnetAura.visible;
+  for (const sample of samples) {
+    if (!sample.group.parent) scene.add(sample.group);
+    sample.group.position.set(0, -50, -20);
+    sample.group.visible = true;
+  }
+  sparkPool[0].mesh.visible = true;
+  dustPool[0].mesh.visible = true;
+  runner.hoverboard.visible = true;
+  runner.magnetAura.visible = true;
+  renderer.compile(scene, camera);
+  for (const sample of samples) {
+    sample.group.visible = false;
+    sample.group.position.set(0, 0, 0);
+  }
+  sparkPool[0].mesh.visible = false;
+  dustPool[0].mesh.visible = false;
+  runner.hoverboard.visible = prevBoardVis;
+  runner.magnetAura.visible = prevMagVis;
   shotModelsReady = true;
   document.getElementById('loading-overlay')?.classList.add('loaded');
 });
@@ -211,6 +248,7 @@ interface SparkParticle {
   vel: THREE.Vector3;
   life: number;
   maxLife: number;
+  active: boolean;
 }
 
 interface DustPuff {
@@ -220,18 +258,27 @@ interface DustPuff {
   life: number;
   maxLife: number;
   baseScale: number;
+  active: boolean;
 }
 
 const obstacles: ActiveObstacle[] = [];
 const pickups: ActivePickup[] = [];
-const particles: SparkParticle[] = [];
-const dustPuffs: DustPuff[] = [];
+const sparkPool: SparkParticle[] = [];
+const dustPool: DustPuff[] = [];
 
 const sparkGeo = new THREE.OctahedronGeometry(0.11, 0);
 const sparkYellowMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
 const sparkBlueMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
 const sparkWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 let dustSpawnTimer = 0;
+
+for (let i = 0; i < 90; i++) {
+  const m = new THREE.Mesh(sparkGeo, sparkYellowMat);
+  m.visible = false;
+  m.frustumCulled = false;
+  scene.add(m);
+  sparkPool.push({ mesh: m, vel: new THREE.Vector3(), life: 0, maxLife: 0.48, active: false });
+}
 
 function makeDustTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -251,43 +298,72 @@ function makeDustTexture(): THREE.CanvasTexture {
 }
 const dustTex = makeDustTexture();
 
+for (let i = 0; i < 28; i++) {
+  const mat = new THREE.SpriteMaterial({
+    map: dustTex,
+    color: 0xfbf4e4,
+    transparent: true,
+    opacity: 0.56,
+    depthWrite: false,
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.visible = false;
+  sprite.frustumCulled = false;
+  scene.add(sprite);
+  dustPool.push({
+    mesh: sprite,
+    mat,
+    vel: new THREE.Vector3(),
+    life: 0,
+    maxLife: 0.36,
+    baseScale: 0.7,
+    active: false,
+  });
+}
+
 function spawnDustPuff(x: number, y: number, z: number, baseScale = 1.0): void {
-  for (let i = 0; i < 2; i++) {
-    const mat = new THREE.SpriteMaterial({
-      map: dustTex,
-      color: 0xfbf4e4,
-      transparent: true,
-      opacity: 0.56,
-      depthWrite: false,
-    });
-    const sprite = new THREE.Sprite(mat);
-    sprite.position.set(
+  let spawned = 0;
+  for (let i = 0; i < dustPool.length && spawned < 2; i++) {
+    const dp = dustPool[i];
+    if (dp.active) continue;
+    dp.active = true;
+    dp.mesh.position.set(
       x + (Math.random() - 0.5) * 0.34,
       y + 0.12 + Math.random() * 0.12,
       z + 0.18 + Math.random() * 0.24
     );
     const s = baseScale * (0.40 + Math.random() * 0.20);
-    sprite.scale.set(s, s, 1);
-    scene.add(sprite);
-    const maxLife = 0.32 + Math.random() * 0.08;
-    dustPuffs.push({
-      mesh: sprite,
-      mat,
-      vel: new THREE.Vector3(
-        (Math.random() - 0.5) * 0.85,
-        0.42 + Math.random() * 0.40,
-        2.2 + Math.random() * 1.2
-      ),
-      life: maxLife,
-      maxLife,
-      baseScale: s,
-    });
+    dp.baseScale = s;
+    dp.mesh.scale.set(s, s, 1);
+    dp.mat.opacity = 0.56;
+    dp.vel.set(
+      (Math.random() - 0.5) * 0.85,
+      0.42 + Math.random() * 0.40,
+      2.2 + Math.random() * 1.2
+    );
+    dp.maxLife = 0.32 + Math.random() * 0.08;
+    dp.life = dp.maxLife;
+    dp.mesh.visible = true;
+    spawned++;
   }
+}
+
+function damp(cur: number, target: number, lambda: number, dt: number): number {
+  return cur + (target - cur) * (1 - Math.exp(-lambda * dt));
 }
 
 let screen: ScreenMode = 'title';
 let time = 0;
 let lastTs = performance.now();
+let smoothedDt = 1 / 60;
+let saveDirty = false;
+
+function flushSave(): void {
+  if (saveDirty) {
+    persistSave(save);
+    saveDirty = false;
+  }
+}
 
 let speed = 19;
 let score = 0;
@@ -298,6 +374,11 @@ let playerY = 0;
 let velY = 0;
 let isJumping = false;
 let slideTimer = 0;
+let jumpBufferTimer = 0;
+let pendingLandingSlide = false;
+let runnerVisualLean = 0;
+let camX = 0;
+let camY = 2.38;
 let magnetTimer = 0;
 let magnetMax = 10;
 let boardTimer = 0;
@@ -338,7 +419,7 @@ function resize(): void {
   renderer.setSize(w, h, false);
   composer.setPixelRatio(dpr);
   composer.setSize(w, h);
-  bloomPass.resolution.set(w, h);
+  bloomPass.resolution.set(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
   camera.aspect = w / Math.max(1, h);
   camera.updateProjectionMatrix();
 }
@@ -349,27 +430,28 @@ resize();
 // SPAWNING HELPERS
 // =========================================================================
 function clearEntities(): void {
-  for (const o of obstacles) scene.remove(o.mesh);
-  for (const p of pickups) scene.remove(p.mesh);
-  for (const sp of particles) scene.remove(sp.mesh);
-  for (const dp of dustPuffs) {
-    scene.remove(dp.mesh);
-    dp.mat.dispose();
+  for (const o of obstacles) releaseObstacleMesh(o.kind, o.mesh);
+  for (const p of pickups) releasePickupMesh(p.kind, p.mesh);
+  for (const sp of sparkPool) {
+    sp.active = false;
+    sp.mesh.visible = false;
+  }
+  for (const dp of dustPool) {
+    dp.active = false;
+    dp.mesh.visible = false;
   }
   obstacles.length = 0;
   pickups.length = 0;
-  particles.length = 0;
-  dustPuffs.length = 0;
 }
 
 function addObstacle(kind: ObstacleKind, laneIdx: number, zPos: number): void {
-  const { group, halfZ, height, jumpable, slideable } = createObstacleMesh(kind);
-  // Prevent waves from spawning two overlapping obstacles in the same lane
-  if (obstacles.some((o) => o.lane === laneIdx && Math.abs(o.z - zPos) < o.halfZ + halfZ + 4.5)) {
+  // Prevent waves from spawning two overlapping obstacles in the same lane before acquiring from pool
+  if (obstacles.some((o) => o.lane === laneIdx && Math.abs(o.z - zPos) < o.halfZ + 4.95)) {
     return;
   }
+  const { group, halfZ, height, jumpable, slideable } = acquireObstacleMesh(kind);
   group.position.set(laneIdx * LANE_WIDTH, 0, zPos);
-  scene.add(group);
+  if (!group.parent) scene.add(group);
   obstacles.push({ kind, lane: laneIdx, z: zPos, halfZ, height, jumpable, slideable, mesh: group });
 }
 
@@ -416,11 +498,11 @@ function addPickup(
 ): void {
   const safeY = resolveSafePickupY(laneIdx, xOffset, yPos, zPos);
   if (safeY === null) return;
-  const mesh = createPickupMesh(kind);
+  const mesh = acquirePickupMesh(kind);
   if (scaleMult !== 1) mesh.scale.multiplyScalar(scaleMult);
   mesh.position.set(laneIdx * LANE_WIDTH + xOffset, safeY, zPos);
   mesh.rotation.set(rotX, rotY, rotZ);
-  scene.add(mesh);
+  if (!mesh.parent) scene.add(mesh);
   pickups.push({ kind, lane: laneIdx, xOffset, rotZ, rotY, rotX, y: safeY, z: zPos, phase, mesh });
 }
 
@@ -505,21 +587,24 @@ function spawnWave(): void {
 
 function spawnSparkBurst(pos: THREE.Vector3, kind: 'doc' | 'shield' | 'powerup'): void {
   const mat = kind === 'shield' ? sparkBlueMat : kind === 'powerup' ? sparkWhiteMat : sparkYellowMat;
-  for (let i = 0; i < 9; i++) {
-    const m = new THREE.Mesh(sparkGeo, mat);
-    m.position.copy(pos);
-    scene.add(m);
-    const angle = (i / 9) * Math.PI * 2 + Math.random() * 0.4;
-    particles.push({
-      mesh: m,
-      vel: new THREE.Vector3(
-        Math.cos(angle) * (2.6 + Math.random() * 2.2),
-        2.5 + Math.random() * 3.2,
-        Math.sin(angle) * (2.6 + Math.random() * 2.2)
-      ),
-      life: 0.48,
-      maxLife: 0.48,
-    });
+  let spawned = 0;
+  for (let i = 0; i < sparkPool.length && spawned < 9; i++) {
+    const sp = sparkPool[i];
+    if (sp.active) continue;
+    sp.active = true;
+    sp.mesh.material = mat;
+    sp.mesh.position.copy(pos);
+    sp.mesh.scale.setScalar(1);
+    sp.mesh.visible = true;
+    const angle = (spawned / 9) * Math.PI * 2 + Math.random() * 0.4;
+    sp.vel.set(
+      Math.cos(angle) * (2.6 + Math.random() * 2.2),
+      2.5 + Math.random() * 3.2,
+      Math.sin(angle) * (2.6 + Math.random() * 2.2)
+    );
+    sp.life = 0.48;
+    sp.maxLife = 0.48;
+    spawned++;
   }
 }
 
@@ -538,11 +623,22 @@ function resetRun(): void {
   velY = 0;
   isJumping = false;
   slideTimer = 0;
+  jumpBufferTimer = 0;
+  pendingLandingSlide = false;
+  runnerVisualLean = 0;
   magnetTimer = 0;
   boardTimer = 0;
   invulnTimer = 0;
   shakeTimer = 0;
   hitstopTimer = 0;
+  smoothedDt = 1 / 60;
+  lastTs = performance.now();
+  camX = SHOT === 'gameplay' ? -1.22 * 0.36 : 0;
+  camY = 2.38;
+  if (camera.fov !== 56) {
+    camera.fov = 56;
+    camera.updateProjectionMatrix();
+  }
   runner.root.visible = true;
   runner.root.scale.setScalar(1.20);
   runner.root.position.set(SHOT === 'gameplay' ? -1.22 : 0, 0, PLAYER_Z);
@@ -586,19 +682,29 @@ function moveLane(dir: number): void {
 }
 
 function doJump(): void {
-  if (screen !== 'playing' || isJumping) return;
+  if (screen !== 'playing') return;
+  if (isJumping || playerY > 0.01) {
+    jumpBufferTimer = 0.15;
+    return;
+  }
   isJumping = true;
-  velY = 12.2;
+  velY = 12.3;
   slideTimer = 0;
+  pendingLandingSlide = false;
+  jumpBufferTimer = 0;
   sfx.jump();
 }
 
 function doSlide(): void {
   if (screen !== 'playing') return;
-  if (isJumping) {
-    velY = -22; // crisp fast-fall!
+  jumpBufferTimer = 0;
+  if (isJumping || playerY > 0.01) {
+    velY = Math.min(velY, -24); // crisp fast-fall!
+    pendingLandingSlide = true;
+    slideTimer = 0.58;
+  } else {
+    slideTimer = 0.56;
   }
-  slideTimer = 0.58;
   sfx.slide();
 }
 
@@ -615,10 +721,12 @@ function activateHoverboard(): void {
 function togglePause(): void {
   if (screen === 'playing') {
     screen = 'paused';
+    flushSave();
     showPauseModal();
   } else if (screen === 'paused') {
     screen = 'playing';
     closeModal();
+    smoothedDt = 1 / 60;
     lastTs = performance.now();
   }
 }
@@ -655,6 +763,7 @@ function triggerGameOver(): void {
     save.leaderboard.sort((a, b) => b.score - a.score);
     save.leaderboard = save.leaderboard.slice(0, 10);
   }
+  saveDirty = false;
   persistSave(save);
   showGameOverModal(finalScore, newBest);
 }
@@ -749,6 +858,10 @@ function update(dt: number): void {
     runnerContactAO.visible = false;
     officerContactAO.visible = false;
 
+    if (camera.fov !== 56) {
+      camera.fov = 56;
+      camera.updateProjectionMatrix();
+    }
     camera.position.set(0, 1.92, 7.2);
     camera.lookAt(0, 1.58, -18);
     return;
@@ -768,9 +881,11 @@ function update(dt: number): void {
   score += dt * speed * 1.45 * mult;
 
   const targetX = lane * LANE_WIDTH;
-  playerX += (targetX - playerX) * Math.min(1, dt * 13);
+  playerX = damp(playerX, targetX, SHOT ? 13 : 18.5, dt);
 
-  // Ground jump physics
+  if (jumpBufferTimer > 0) jumpBufferTimer = Math.max(0, jumpBufferTimer - dt);
+
+  // Ground jump physics with jump input buffer & landing slide reset
   if (isJumping || playerY > 0) {
     velY -= 31 * dt;
     playerY += velY * dt;
@@ -778,6 +893,17 @@ function update(dt: number): void {
       playerY = 0;
       velY = 0;
       isJumping = false;
+      if (jumpBufferTimer > 0) {
+        isJumping = true;
+        velY = 12.3;
+        slideTimer = 0;
+        pendingLandingSlide = false;
+        jumpBufferTimer = 0;
+        sfx.jump();
+      } else if (pendingLandingSlide) {
+        slideTimer = 0.56;
+        pendingLandingSlide = false;
+      }
     }
   }
 
@@ -825,17 +951,17 @@ function update(dt: number): void {
           boardTimer = 0;
           invulnTimer = 1.2;
           shakeTimer = 0.25;
-          hitstopTimer = 0.06;
+          hitstopTimer = 0.035;
           officerOffsetZ = 1.85;
           sfx.shieldBreak();
           showFloatPopup('SHIELD SAVED!');
           spawnSparkBurst(o.mesh.position.clone().add(new THREE.Vector3(0, 1, 0)), 'shield');
-          scene.remove(o.mesh);
+          releaseObstacleMesh(o.kind, o.mesh);
           obstacles.splice(i, 1);
           continue;
         } else {
-          shakeTimer = 0.4;
-          hitstopTimer = 0.08;
+          shakeTimer = 0.32;
+          hitstopTimer = 0;
           triggerGameOver();
           break;
         }
@@ -843,7 +969,7 @@ function update(dt: number): void {
     }
 
     if (o.z > 14) {
-      scene.remove(o.mesh);
+      releaseObstacleMesh(o.kind, o.mesh);
       obstacles.splice(i, 1);
     }
   }
@@ -854,8 +980,8 @@ function update(dt: number): void {
     p.z += speed * dt;
 
     if (p.kind === 'doc' && magnetTimer > 0 && p.z > -18 && p.z < 2) {
-      p.mesh.position.x += (playerX - p.mesh.position.x) * Math.min(1, dt * 11);
-      p.mesh.position.y += (playerY + 1.05 - p.mesh.position.y) * Math.min(1, dt * 11);
+      p.mesh.position.x = damp(p.mesh.position.x, playerX, 13, dt);
+      p.mesh.position.y = damp(p.mesh.position.y, playerY + 1.05, 13, dt);
     } else {
       p.mesh.position.x = p.lane * LANE_WIDTH + p.xOffset;
       p.mesh.position.y = Math.max(0.46, p.y + Math.sin(time * 4.2 + p.phase) * 0.11);
@@ -884,7 +1010,7 @@ function update(dt: number): void {
           lastMult = newMult;
           showFloatPopup(`x${Number.isInteger(newMult) ? newMult : newMult.toFixed(1)}!`);
         }
-        if (runDocs % 5 === 0) persistSave(save);
+        saveDirty = true;
         sfx.doc();
         spawnSparkBurst(p.mesh.position, 'doc');
       } else if (p.kind === 'magnet') {
@@ -894,38 +1020,39 @@ function update(dt: number): void {
         showFloatPopup('MAGNET!');
         spawnSparkBurst(p.mesh.position, 'powerup');
       }
-      scene.remove(p.mesh);
+      releasePickupMesh(p.kind, p.mesh);
       pickups.splice(i, 1);
       continue;
     }
 
     if (p.z > 10) {
-      scene.remove(p.mesh);
+      releasePickupMesh(p.kind, p.mesh);
       pickups.splice(i, 1);
     }
   }
 
-  // Update sparkle burst particles
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const sp = particles[i];
+  // Update pooled sparkle burst particles
+  for (let i = 0; i < sparkPool.length; i++) {
+    const sp = sparkPool[i];
+    if (!sp.active) continue;
     sp.life -= dt;
     sp.mesh.position.addScaledVector(sp.vel, dt);
     sp.vel.y -= 10 * dt;
     const s = Math.max(0, sp.life / sp.maxLife);
     sp.mesh.scale.setScalar(s);
     if (sp.life <= 0) {
-      scene.remove(sp.mesh);
-      particles.splice(i, 1);
+      sp.active = false;
+      sp.mesh.visible = false;
     }
   }
 
-  // Update Runner position, facing (-Z with energetic 3/4 diagonal yaw!), and animation
+  // Update Runner position, facing (-Z with damped 3/4 diagonal yaw!), and animation
   const visualRunnerX = SHOT === 'gameplay' ? -1.22 : playerX;
-  const laneDelta = (lane * LANE_WIDTH) - playerX;
-  const laneLean = Math.max(-0.22, Math.min(0.22, -laneDelta * 0.14));
+  const rawLean = Math.max(-0.24, Math.min(0.24, -(targetX - playerX) * 0.15));
+  runnerVisualLean = SHOT ? rawLean : damp(runnerVisualLean, rawLean, 20, dt);
   runner.root.position.set(visualRunnerX, playerY, PLAYER_Z);
-  runner.root.rotation.y = Math.PI - 0.28 + laneLean; // 3/4 away-right diagonal sprint toward vanishing point!
-  runner.root.rotation.z = -laneLean * 0.45;
+  runner.root.rotation.y = Math.PI - 0.28 + runnerVisualLean;
+  runner.root.rotation.z = -runnerVisualLean * 0.45;
   runner.root.scale.setScalar(1.20);
   runner.hoverboard.visible = boardTimer > 0;
   runner.magnetAura.visible = magnetTimer > 0;
@@ -937,12 +1064,12 @@ function update(dt: number): void {
   // Update Skatteverket Officer — deterministic concept framing in QA shot, smart obstacle-avoiding chase AI in live play!
   if (SHOT === 'gameplay') {
     const officerTargetX = visualRunnerX * 0.78 - 1.55;
-    officerX += (officerTargetX - officerX) * Math.min(1, dt * 8);
+    officerX = damp(officerX, officerTargetX, 8, dt);
     officerY = 0;
     officer.root.rotation.z = 0;
   } else {
     // Dynamically relax chase distance toward 3.5m during clean running
-    officerOffsetZ += (3.5 - officerOffsetZ) * Math.min(1, dt * 0.25);
+    officerOffsetZ = damp(officerOffsetZ, 3.5, 0.25, dt);
     const officerZ = officerOffsetZ;
     const tallLookahead = Math.max(8.0, speed * 0.44);
     const lowLookahead = Math.max(4.0, speed * 0.21);
@@ -1000,7 +1127,7 @@ function update(dt: number): void {
 
     const targetOffX = officerLane === lane ? playerX : officerLane * LANE_WIDTH;
     const prevX = officerX;
-    officerX += (targetOffX - officerX) * Math.min(1, dt * 13);
+    officerX = damp(officerX, targetOffX, 14, dt);
 
     // Hard lateral anti-penetration guard against tall vehicles overlapping officerZ
     for (const o of obstacles) {
@@ -1082,9 +1209,9 @@ function update(dt: number): void {
   if (SHOT === 'gameplay' && shotFrame === 0) {
     officer.root.rotation.y = desiredOffYaw;
   } else {
-    officer.root.rotation.y += (desiredOffYaw - officer.root.rotation.y) * Math.min(1, dt * 8);
+    officer.root.rotation.y = damp(officer.root.rotation.y, desiredOffYaw, 9, dt);
   }
-  officer.animate(time, officerY > 0.08 ? 'jump' : 'chase');
+  officer.animate(time, officerY > 0.08 ? 'jump' : 'chase', speed / 20);
 
   // Ground contact-AO shadow discs
   runnerContactAO.visible = true;
@@ -1105,8 +1232,9 @@ function update(dt: number): void {
       spawnDustPuff(visualRunnerX - 0.05, 0.02, PLAYER_Z + 0.44, 0.68);
     }
   }
-  for (let i = dustPuffs.length - 1; i >= 0; i--) {
-    const dp = dustPuffs[i];
+  for (let i = 0; i < dustPool.length; i++) {
+    const dp = dustPool[i];
+    if (!dp.active) continue;
     dp.life -= dt;
     dp.mesh.position.addScaledVector(dp.vel, dt);
     const prog = 1 - Math.max(0, dp.life / dp.maxLife);
@@ -1114,18 +1242,33 @@ function update(dt: number): void {
     dp.mesh.scale.set(sz, sz, 1);
     dp.mat.opacity = 0.56 * (1 - prog) * (1 - prog);
     if (dp.life <= 0) {
-      scene.remove(dp.mesh);
-      dp.mat.dispose();
-      dustPuffs.splice(i, 1);
+      dp.active = false;
+      dp.mesh.visible = false;
     }
   }
 
-  // Camera tracking (Subway Surfers chase height, gently closer for heroic presence!)
-  const sx = shakeTimer > 0 ? (Math.random() - 0.5) * 0.36 : 0;
-  const sy = shakeTimer > 0 ? (Math.random() - 0.5) * 0.28 : 0;
-  const camFollowX = visualRunnerX * 0.35;
-  camera.position.set(camFollowX + sx, 2.38 + playerY * 0.3 + sy, 6.45);
-  camera.lookAt(camFollowX * 0.85 - 0.92, 1.12 + playerY * 0.2, -14);
+  // Camera tracking (deterministic in SHOT mode; spring-damped + speed FOV + smooth trauma shake in live play)
+  if (SHOT) {
+    const sx = shakeTimer > 0 ? (Math.random() - 0.5) * 0.36 : 0;
+    const sy = shakeTimer > 0 ? (Math.random() - 0.5) * 0.28 : 0;
+    const camFollowX = visualRunnerX * 0.35;
+    camera.position.set(camFollowX + sx, 2.38 + playerY * 0.3 + sy, 6.45);
+    camera.lookAt(camFollowX * 0.85 - 0.92, 1.12 + playerY * 0.2, -14);
+  } else {
+    camX = damp(camX, visualRunnerX * 0.36, 11.5, dt);
+    camY = damp(camY, 2.38 + playerY * 0.28, 10.5, dt);
+    const shakeEnv = shakeTimer > 0 ? shakeTimer / 0.25 : 0;
+    const sx = shakeEnv * Math.sin(time * 54) * 0.16;
+    const sy = shakeEnv * Math.cos(time * 47) * 0.11;
+    camera.position.set(camX + sx, camY + sy, 6.45);
+    camera.lookAt(camX * 0.85 - 0.92, 1.12 + playerY * 0.2, -14);
+    const targetFov = 56 + Math.max(0, (speed - 20) / 19) * 3.5;
+    const nextFov = damp(camera.fov, targetFov, 4, dt);
+    if (Math.abs(nextFov - camera.fov) > 0.02) {
+      camera.fov = nextFov;
+      camera.updateProjectionMatrix();
+    }
+  }
 
   updateHud();
 }
@@ -1166,9 +1309,10 @@ function loop(ts: number): void {
     }
     return;
   }
-  const dt = Math.min(0.05, (ts - lastTs) / 1000);
+  const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+  smoothedDt = smoothedDt + (rawDt - smoothedDt) * 0.35;
   lastTs = ts;
-  update(dt);
+  update(smoothedDt);
   composer.render();
   requestAnimationFrame(loop);
 }
@@ -1210,19 +1354,59 @@ function syncScreens(): void {
   }
 }
 
+const hudMultValEl = document.getElementById('hud-mult-val')!;
+const hudScoreEl = document.getElementById('hud-score')!;
+const hudDocsEl = document.getElementById('hud-docs')!;
+const hudBoardCountEl = document.getElementById('hud-board-count')!;
+const barMagnetEl = document.getElementById('bar-magnet')!;
+const barBoardEl = document.getElementById('bar-board')!;
+const fillMagnetEl = document.getElementById('fill-magnet') as HTMLElement;
+const fillBoardEl = document.getElementById('fill-board') as HTMLElement;
+
+let lastHudScore = -1;
+let lastHudDocs = -1;
+let lastHudMult = -1;
+let lastHudBoards = -1;
+let lastMagShown = false;
+let lastBrdShown = false;
+
 function updateHud(): void {
   const mult = 1 + Math.floor(runDocs / 12) * 0.5;
-  document.getElementById('hud-mult-val')!.textContent = `x${Number.isInteger(mult) ? mult : mult.toFixed(1)}`;
-  document.getElementById('hud-score')!.textContent = String(Math.floor(score)).padStart(6, '0').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  document.getElementById('hud-docs')!.textContent = runDocs.toLocaleString();
-  document.getElementById('hud-board-count')!.textContent = String(save.hoverboards);
+  if (mult !== lastHudMult) {
+    lastHudMult = mult;
+    hudMultValEl.textContent = `x${Number.isInteger(mult) ? mult : mult.toFixed(1)}`;
+  }
+  const dispScore = Math.floor(score);
+  if (dispScore !== lastHudScore) {
+    lastHudScore = dispScore;
+    hudScoreEl.textContent = String(dispScore).padStart(6, '0').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  if (runDocs !== lastHudDocs) {
+    lastHudDocs = runDocs;
+    hudDocsEl.textContent = runDocs.toLocaleString();
+  }
+  if (save.hoverboards !== lastHudBoards) {
+    lastHudBoards = save.hoverboards;
+    hudBoardCountEl.textContent = String(save.hoverboards);
+  }
 
-  const bMag = document.getElementById('bar-magnet')!;
-  const bBrd = document.getElementById('bar-board')!;
-  bMag.classList.toggle('hidden', magnetTimer <= 0);
-  bBrd.classList.toggle('hidden', boardTimer <= 0);
-  if (magnetTimer > 0) (document.getElementById('fill-magnet') as HTMLElement).style.width = `${(magnetTimer / magnetMax) * 100}%`;
-  if (boardTimer > 0) (document.getElementById('fill-board') as HTMLElement).style.width = `${(boardTimer / boardMax) * 100}%`;
+  const magShown = magnetTimer > 0;
+  if (magShown !== lastMagShown) {
+    lastMagShown = magShown;
+    barMagnetEl.classList.toggle('hidden', !magShown);
+  }
+  if (magShown) {
+    fillMagnetEl.style.width = `${(magnetTimer / magnetMax) * 100}%`;
+  }
+
+  const brdShown = boardTimer > 0;
+  if (brdShown !== lastBrdShown) {
+    lastBrdShown = brdShown;
+    barBoardEl.classList.toggle('hidden', !brdShown);
+  }
+  if (brdShown) {
+    fillBoardEl.style.width = `${(boardTimer / boardMax) * 100}%`;
+  }
 }
 
 function showModal(html: string): void {
@@ -1244,7 +1428,7 @@ function showPauseModal(): void {
     </div>
   `);
   document.getElementById('m-resume')!.onclick = togglePause;
-  document.getElementById('m-menu')!.onclick = () => { persistSave(save); closeModal(); screen = 'title'; syncScreens(); };
+  document.getElementById('m-menu')!.onclick = () => { flushSave(); closeModal(); screen = 'title'; syncScreens(); };
 }
 
 function showGameOverModal(finalScore: number, newBest: boolean): void {
@@ -1398,30 +1582,45 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { if (screen === 'playing' || screen === 'paused') togglePause(); }
 });
 
-// Auto-pause on tab switch
+// Auto-pause on tab switch & flush deferred progress save on exit
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && screen === 'playing') {
-    togglePause();
+  if (document.hidden) {
+    flushSave();
+    if (screen === 'playing') togglePause();
   }
 });
+window.addEventListener('pagehide', flushSave);
 
-// Touch swipes in Gameplay
-let touchStart: { x: number; y: number } | null = null;
+// Instant touch/trackpad swipes in Gameplay (trigger on pointermove threshold, fallback on pointerup)
+let touchStart: { x: number; y: number; consumed: boolean } | null = null;
 canvas.addEventListener('pointerdown', (e) => {
   if (screen === 'playing') {
-    touchStart = { x: e.clientX, y: e.clientY };
+    touchStart = { x: e.clientX, y: e.clientY, consumed: false };
+  }
+});
+window.addEventListener('pointermove', (e) => {
+  if (screen === 'playing' && touchStart && !touchStart.consumed) {
+    const dx = e.clientX - touchStart.x;
+    const dy = e.clientY - touchStart.y;
+    if (Math.abs(dx) >= 26 || Math.abs(dy) >= 26) {
+      touchStart.consumed = true;
+      if (Math.abs(dx) > Math.abs(dy)) moveLane(dx > 0 ? 1 : -1);
+      else if (dy < 0) doJump();
+      else doSlide();
+    }
   }
 });
 window.addEventListener('pointerup', (e) => {
-  if (screen === 'playing' && touchStart) {
+  if (screen === 'playing' && touchStart && !touchStart.consumed) {
     const dx = e.clientX - touchStart.x;
     const dy = e.clientY - touchStart.y;
-    touchStart = null;
-    if (Math.abs(dx) < 24 && Math.abs(dy) < 24) return;
-    if (Math.abs(dx) > Math.abs(dy)) moveLane(dx > 0 ? 1 : -1);
-    else if (dy < 0) doJump();
-    else doSlide();
+    if (Math.abs(dx) >= 20 || Math.abs(dy) >= 20) {
+      if (Math.abs(dx) > Math.abs(dy)) moveLane(dx > 0 ? 1 : -1);
+      else if (dy < 0) doJump();
+      else doSlide();
+    }
   }
+  touchStart = null;
 });
 
 // Boot!

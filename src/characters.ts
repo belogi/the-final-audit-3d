@@ -38,7 +38,7 @@ export interface OfficerRig {
   leftShin: THREE.Group;
   rightShin: THREE.Group;
   upgradeFromGLB: () => void;
-  animate: (t: number, mode: 'chase' | 'jump' | 'shake' | 'caught' | 'stand') => void;
+  animate: (t: number, mode: 'chase' | 'jump' | 'shake' | 'caught' | 'stand', speedFactor?: number) => void;
 }
 
 function makeRoundedTorsoGeometry(
@@ -601,13 +601,24 @@ export function createRunnerRig(curved = true): RunnerRig {
     const next = animActions[clipName] ?? animActions['idle'];
     if (!next) return;
     if (activeClipName !== clipName) {
-      if (activeAction) {
-        activeAction.fadeOut(0.14);
+      const fadeDur = !activeAction ? 0 : clipName === 'jump' || clipName === 'slide' ? 0.07 : 0.12;
+      for (const act of Object.values(animActions)) {
+        if (act !== next && act !== activeAction && act.isRunning()) {
+          act.fadeOut(fadeDur);
+        }
       }
-      next.reset();
+      if (activeAction && activeAction !== next) {
+        activeAction.fadeOut(fadeDur);
+      }
+      const preservePhase = loop && next.isRunning();
+      if (!preservePhase) {
+        next.reset();
+      }
+      next.enabled = true;
+      next.setEffectiveWeight(1);
       next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
       next.clampWhenFinished = !loop;
-      next.fadeIn(activeAction ? 0.14 : 0.0);
+      next.fadeIn(fadeDur);
       next.play();
       activeAction = next;
       activeClipName = clipName;
@@ -819,7 +830,7 @@ export function createRunnerRig(curved = true): RunnerRig {
 
       let clip = 'run';
       let loop = true;
-      let ts = Math.max(0.85, speedFactor * 1.08);
+      let ts = 0.96 + Math.max(0, speedFactor - 1) * 0.78;
       if (mode === 'heroLunge' || mode === 'hero') {
         clip = 'hero';
         ts = 1.0;
@@ -832,11 +843,11 @@ export function createRunnerRig(curved = true): RunnerRig {
       } else if (mode === 'jump') {
         clip = 'jump';
         loop = false;
-        ts = 1.25;
+        ts = 1.28;
       } else if (mode === 'slide') {
         clip = 'slide';
         loop = false;
-        ts = 1.15;
+        ts = 1.18;
       }
       playRunnerClip(clip, loop, ts);
       animMixer.update(dt);
@@ -1382,13 +1393,24 @@ export function createOfficerRig(curved = true): OfficerRig {
     const next = officerAnimActions[clipName] ?? officerAnimActions['chase'];
     if (!next) return;
     if (officerActiveClip !== clipName) {
-      if (officerActiveAction) {
-        officerActiveAction.fadeOut(0.14);
+      const fadeDur = !officerActiveAction ? 0 : clipName === 'jump' ? 0.08 : 0.13;
+      for (const act of Object.values(officerAnimActions)) {
+        if (act !== next && act !== officerActiveAction && act.isRunning()) {
+          act.fadeOut(fadeDur);
+        }
       }
-      next.reset();
+      if (officerActiveAction && officerActiveAction !== next) {
+        officerActiveAction.fadeOut(fadeDur);
+      }
+      const preservePhase = loop && next.isRunning();
+      if (!preservePhase) {
+        next.reset();
+      }
+      next.enabled = true;
+      next.setEffectiveWeight(1);
       next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
       next.clampWhenFinished = !loop;
-      next.fadeIn(officerActiveAction ? 0.14 : 0.0);
+      next.fadeIn(fadeDur);
       next.play();
       officerActiveAction = next;
       officerActiveClip = clipName;
@@ -1396,14 +1418,14 @@ export function createOfficerRig(curved = true): OfficerRig {
     next.setEffectiveTimeScale(speedScale);
   }
 
-  function animate(t: number, mode: 'chase' | 'jump' | 'shake' | 'caught' | 'stand'): void {
+  function animate(t: number, mode: 'chase' | 'jump' | 'shake' | 'caught' | 'stand', speedFactor = 1): void {
     if (officerAnimMixer && officerAnimRoot) {
       const dt = officerLastAnimTime === null ? 1 / 60 : Math.max(0, Math.min(0.1, t - officerLastAnimTime));
       officerLastAnimTime = t;
 
       let clip = 'chase';
       let loop = true;
-      let ts = 1.05;
+      let ts = 1.04 + Math.max(0, speedFactor - 1) * 0.74;
       const showTitle = mode === 'shake';
       const showGameProps = mode === 'chase' || mode === 'jump' || mode === 'caught';
       if (mode === 'shake' || mode === 'caught') {
@@ -1426,7 +1448,7 @@ export function createOfficerRig(curved = true): OfficerRig {
       return;
     }
 
-    const ph = t * 12.2 + 0.9;
+    const ph = t * 12.2 * Math.max(0.9, 1 + (speedFactor - 1) * 0.7) + 0.9;
     if (mode === 'stand') {
       folder.visible = false;
       clipboard.visible = false;
