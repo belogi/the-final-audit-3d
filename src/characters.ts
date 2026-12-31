@@ -643,9 +643,9 @@ export function createRunnerRig(curved = true): RunnerRig {
         const handCase = makeBriefcase(false);
         handCase.name = 'AttachedBriefcase';
         handCase.scale.setScalar(invS * 0.92);
-        // Flip local +Y (handle) to -Y so handle sits inside palm and briefcase hangs straight down!
-        handCase.position.set(0.0, 22.0, 2.0);
-        handCase.rotation.set(Math.PI, Math.PI * 0.5, 0.0);
+        // Flip local +Y (handle) to -Y so handle sits inside palm and long axis (+X) aligns with running direction (+Z)!
+        handCase.position.set(0.0, 22.0, -2.0);
+        handCase.rotation.set(Math.PI, 0.0, 0.0);
         rHand.add(handCase);
       }
 
