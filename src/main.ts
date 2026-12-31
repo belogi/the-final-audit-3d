@@ -543,7 +543,11 @@ function resetRun(): void {
   invulnTimer = 0;
   shakeTimer = 0;
   hitstopTimer = 0;
+  runner.root.visible = true;
   runner.root.scale.setScalar(1.20);
+  runner.root.position.set(SHOT === 'gameplay' ? -1.22 : 0, 0, PLAYER_Z);
+  runner.root.rotation.set(0, Math.PI - 0.28, 0);
+  officer.root.visible = true;
   officer.root.scale.setScalar(1.12);
   officerOffsetZ = 2.25;
   officerX = SHOT === 'gameplay' ? -1.22 * 0.78 - 1.55 : 0;
@@ -552,7 +556,11 @@ function resetRun(): void {
   officerIsJumping = false;
   officerLane = 0;
   officer.root.position.set(officerX, 0, officerOffsetZ);
-  officer.root.rotation.z = 0;
+  officer.root.rotation.set(0, Math.PI, 0);
+  runnerContactAO.visible = true;
+  runnerContactAO.position.set(runner.root.position.x, 0.015, PLAYER_Z);
+  officerContactAO.visible = true;
+  officerContactAO.position.set(officerX, 0.015, officerOffsetZ);
   waveTimer = 2.4;
   pickupTimer = 1.6;
   lastMult = 1;
@@ -621,12 +629,14 @@ function triggerGameOver(): void {
   velY = 0;
   isJumping = false;
   slideTimer = 0;
+  runner.root.visible = true;
   runner.root.position.y = 0;
   runner.root.rotation.z = 0;
   officerOffsetZ = 1.15;
   officerY = 0;
   officerVelY = 0;
   officerIsJumping = false;
+  officer.root.visible = true;
   officer.root.position.y = 0;
   officer.root.rotation.z = 0;
   sfx.stamp();
@@ -732,25 +742,12 @@ function update(dt: number): void {
       clearEntities();
     }
 
-    // Large foreground Runner in dynamic 3/4 hero lunge flanking PLAY & CHARACTER buttons cleanly!
-    runner.root.position.set(-1.86, 0, 2.68);
-    runner.root.rotation.set(0, 0.50, 0);
-    runner.root.scale.setScalar(1.24);
+    runner.root.visible = false;
     runner.hoverboard.visible = false;
     runner.magnetAura.visible = false;
-    runner.animate(time, 'heroLunge', 1);
-
-    officer.root.position.set(1.52, 0, 0.15);
-    officer.root.rotation.set(0, -0.24, 0);
-    officer.root.scale.setScalar(1.18);
-    officer.animate(time, 'shake');
-
-    runnerContactAO.visible = true;
-    runnerContactAO.position.set(-1.86, 0.015, 2.68);
-    runnerContactAO.scale.setScalar(1.24);
-    officerContactAO.visible = true;
-    officerContactAO.position.set(1.52, 0.015, 0.15);
-    officerContactAO.scale.setScalar(1.18);
+    officer.root.visible = false;
+    runnerContactAO.visible = false;
+    officerContactAO.visible = false;
 
     camera.position.set(0, 1.92, 7.2);
     camera.lookAt(0, 1.58, -18);
@@ -1074,6 +1071,7 @@ function update(dt: number): void {
     }
   }
 
+  officer.root.visible = true;
   officer.root.position.set(officerX, officerY, officerOffsetZ);
   officer.root.scale.setScalar(1.12);
   const dxOff = visualRunnerX - officerX;
@@ -1205,8 +1203,10 @@ function syncScreens(): void {
 
   if (screen === 'title') {
     clearEntities();
-    runner.root.visible = true;
-    officer.root.visible = true;
+    runner.root.visible = false;
+    officer.root.visible = false;
+    runnerContactAO.visible = false;
+    officerContactAO.visible = false;
   }
 }
 
